@@ -1,0 +1,45 @@
+/* Approved design system, item 11 of the planning chat. */
+:root {
+  /* Brand colours */
+  --color-ivory: #F4F0E7;
+  --color-sand: #D9CBB5;
+  --color-olive: #8B9279;
+  --color-wine: #612C39;
+  --color-ink: #252320;
+  --color-gold: #BB8246; /* supplied KB logo accent */
+
+  /* Typography */
+  --font-display: 'Cormorant Garamond', Georgia, serif;
+  --font-body: 'Manrope', Arial, sans-serif;
+
+  /* Layout */
+  --page-gutter: clamp(20px, 5vw, 80px);
+  --section-spacing: clamp(80px, 12vw, 240px);
+  --section-spacing-desktop: clamp(160px, 12vw, 240px);
+  --section-spacing-mobile: clamp(80px, 12vw, 120px);
+  --content-max-width: 1600px;
+  --grid-gap: 24px;
+
+  /* Photography */
+  --photo-radius: 0px;
+  --photo-border: 8px;
+
+  /* Motion */
+  --ease-reveal: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-smooth: cubic-bezier(0.65, 0, 0.35, 1);
+  --duration-fast: 250ms;
+  --duration-normal: 600ms;
+  --duration-slow: 1000ms;
+  --motion-hover: 500ms;
+  --motion-text: 800ms;
+  --motion-photo: 1050ms;
+  --motion-chapter: 1350ms;
+
+  /* 8px spacing rhythm */
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+  --space-5: 40px;
+  --space-6: 64px;
+}

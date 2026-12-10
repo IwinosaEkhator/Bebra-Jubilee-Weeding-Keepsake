@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#171a18" />
+    <meta name="description" content="A photographic love story and wedding keepsake for Bebra and Jubilee." />
+    <title>Bebra & Jubilee — A Love Story</title>
+    <link rel="icon" href="/public/kb-monogram.png?v=2" type="image/png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400;1,500&family=Manrope:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/src/styles.css" />
+    <link rel="stylesheet" href="/src/tokens.css" />
+    <link rel="stylesheet" href="/src/brand.css" />
+    <link rel="stylesheet" href="/src/hero-loader.css" />
+    <link rel="stylesheet" href="/src/chapters.css" />
+    <script type="module" src="/src/main.js"></script>
+  </head>
+  <body>
+    <div class="loader" id="loader" aria-label="Opening the love story">
+      <img class="loader-logo" src="/public/kb-monogram.png" alt="" />
+      <div class="loader-stack" aria-hidden="true">
+        <div class="loader-card loader-card-one photo-frame" data-photo="heroOne" data-placeholder="A moment"></div>
+        <div class="loader-card loader-card-two photo-frame" data-photo="heroTwo" data-placeholder="Together"></div>
+        <div class="loader-card loader-card-three photo-frame" data-photo="heroThree" data-placeholder="A memory"></div>
+      </div>
+      <p class="eyebrow loader-label">Collecting memories</p>
+      <div class="loader-name">Bebra <span>&</span> Jubilee</div>
+      <div class="loader-progress"><span id="loader-bar"></span></div>
+      <span class="loader-count" id="loader-count">00</span>
+    </div>
+
+    <header class="site-header">
+      <a class="brand" href="#home" aria-label="Kosehunti and Bebra, home"><img src="/public/kb-monogram.png" alt="KB monogram" /><span>Bebra & Jubilee</span></a>
+      <nav aria-label="Main navigation">
+        <a href="#story">Our story</a>
+        <a href="#gallery">Gallery</a>
+        <a href="#with-love">With love</a>
+      </nav>
+      <span class="header-note">A BEAUTIFUL BECOMING</span>
+    </header>
+
+    <main>
+      <section class="hero" id="home" aria-labelledby="hero-title">
+        <div class="hero-art photo-stack" aria-label="Three placeholder frames for wedding portraits">
+          <div class="hero-card hero-card-one photo-frame photo-printed" data-photo="heroOne" data-placeholder="A moment"></div>
+          <div class="hero-card hero-card-two photo-frame photo-printed" data-photo="heroTwo" data-placeholder="Together"></div>
+          <div class="hero-card hero-card-three photo-frame photo-printed" data-photo="heroThree" data-placeholder="A memory"></div>
+        </div>
+        <span class="hero-art-note hero-art-note-left">01 — A moment</span>
+        <span class="hero-art-note hero-art-note-right">02 — A memory</span>
+        <div class="hero-copy">
+          <p class="eyebrow reveal">Two lives · One covenant</p>
+          <h1 id="hero-title"><span class="name name-one">Bebra</span><span class="ampersand">&</span><span class="name name-two">Jubilee</span></h1>
+          <p class="hero-subtitle reveal">A Beautiful Becoming.</p>
+        </div>
+        <a class="scroll-cue" href="#story">Scroll to discover <span>↓</span></a>
+        <span class="hero-index">28 NOVEMBER 2026</span>
+      </section>
+
+      <section class="intro section-pad editorial-grid" id="story">
+        <p class="eyebrow reveal">The beginning of always</p>
+        <h2 class="display reveal">A Beautiful <em>Becoming.</em></h2>
+        <div class="intro-copy reveal">
+          <p>Two lives. One covenant. A lifetime of becoming.</p>
+          <p>For Bebra and Jubilee, this is a place to return to the joy of their wedding day: the sacred moments, the laughter, the people who stood beside them, and all the little things worth remembering. A celebration of love, faith, and the beautiful beginning of life together.</p>
+        </div>
+        <div class="photo-composition photo-stack" aria-label="Placeholders for portraits of the couple">
+          <div class="composition-image photo-frame photo-printed composition-left" data-photo="storyOne" data-placeholder="Portrait / 01"></div>
+          <div class="composition-image photo-frame photo-printed composition-right" data-photo="storyTwo" data-placeholder="Portrait / 02"></div>
+          <span class="composition-caption">BEBRA & JUBILEE · A LOVE STORY</span>
+        </div>
+      </section>
+
+      <section class="chapter chapter-before section-pad" id="before-forever" aria-labelledby="before-title">
+        <div class="chapter-meta"><span>01 / 05</span><span>The wedding archive</span></div>
+        <div class="chapter-layout editorial-grid">
+          <div class="chapter-copy"><p class="eyebrow motion-reveal">The anticipation</p><h2 class="display motion-reveal" id="before-title">Before <em>Forever.</em></h2><p class="chapter-description motion-reveal">The preparations, the details, and the hours before everything changed.</p></div>
+          <div class="chapter-photo photo-frame photo-printed motion-photo" data-photo="before" data-placeholder="Before forever / portrait" role="img" aria-label="Placeholder for preparations photograph"></div>
+          <span class="chapter-side-note">A day begins</span>
+        </div>
+      </section>
+
+      <section class="chapter chapter-covenant section-pad" id="covenant" aria-labelledby="covenant-title">
+        <div class="chapter-meta"><span>02 / 05</span><span>Love & covenant</span></div>
+        <div class="chapter-center"><p class="eyebrow motion-reveal">The sacred moment</p><h2 class="display motion-reveal" id="covenant-title">The <em>Covenant.</em></h2><p class="chapter-description motion-reveal">A promise made in love, witnessed by the people who call them family.</p></div>
+        <div class="covenant-photo photo-frame photo-cinematic motion-photo" data-photo="covenant" data-placeholder="Ceremony / wide frame" role="img" aria-label="Placeholder for ceremony photograph"></div>
+      </section>
+
+      <section class="chapter chapter-together section-pad" id="better-together" aria-labelledby="together-title">
+        <div class="chapter-meta"><span>03 / 05</span><span>Just married</span></div>
+        <div class="chapter-layout editorial-grid">
+          <div class="together-photo together-photo-one photo-frame photo-printed motion-photo" data-photo="togetherOne" data-placeholder="Together / 01" role="img" aria-label="Placeholder for couple portrait"></div>
+          <div class="chapter-copy"><p class="eyebrow motion-reveal">Two become one</p><h2 class="display motion-reveal" id="together-title">Better <em>Together.</em></h2><p class="chapter-description motion-reveal">A moment to pause and see the beauty of this new beginning.</p></div>
+          <div class="together-photo together-photo-two photo-frame photo-printed motion-photo" data-photo="togetherTwo" data-placeholder="Together / 02" role="img" aria-label="Placeholder for second couple portrait"></div>
+        </div>
+      </section>
+
+      <div class="marquee" aria-hidden="true"><div>OH, WHAT A JOY! <span>✳</span> BEBRA & JUBILEE <span>✳</span> OH, WHAT A JOY! <span>✳</span> BEBRA & JUBILEE <span>✳</span>&nbsp;</div></div>
+
+      <section class="chapter chapter-joy section-pad" id="joy" aria-labelledby="joy-title">
+        <div class="chapter-meta"><span>04 / 05</span><span>The celebration</span></div>
+        <div class="chapter-center"><p class="eyebrow motion-reveal">All the joy in the room</p><h2 class="display motion-reveal" id="joy-title">Oh, What <em>a Joy!</em></h2><p class="chapter-description motion-reveal">The dancing, the laughter, and the people who made the day brighter.</p></div>
+        <div class="joy-photos photo-stack"><div class="joy-photo photo-frame photo-printed motion-photo" data-photo="joyOne" data-placeholder="Celebration / 01"></div><div class="joy-photo photo-frame photo-printed motion-photo" data-photo="joyTwo" data-placeholder="Celebration / 02"></div><div class="joy-photo photo-frame photo-printed motion-photo" data-photo="joyThree" data-placeholder="Celebration / 03"></div></div>
+      </section>
+
+      <section class="chapter chapter-between section-pad" id="in-between" aria-labelledby="between-title">
+        <div class="chapter-meta"><span>05 / 05</span><span>The little things</span></div>
+        <div class="chapter-layout editorial-grid"><div class="chapter-copy"><p class="eyebrow motion-reveal">Look a little closer</p><h2 class="display motion-reveal" id="between-title">In Between <em>It All.</em></h2><p class="chapter-description motion-reveal">The fleeting glances and small details that deserve a place in the story.</p></div><div class="between-photo photo-frame motion-photo" data-photo="between" data-placeholder="A little moment" role="img" aria-label="Placeholder for candid wedding detail"></div></div>
+      </section>
+
+      <section class="gallery section-pad" id="gallery">
+        <div class="section-heading editorial-grid chapter-heading"><div><p class="eyebrow motion-reveal">The living gallery</p><h2 class="display motion-reveal">Some moments <em>stay forever.</em></h2></div><p class="gallery-hint">Select a photograph to see it in full.</p></div>
+        <div class="gallery-track" id="gallery-track" aria-label="Wedding photographs"></div>
+        <div class="gallery-controls"><button class="editorial-button" id="prev-photo" aria-label="Scroll gallery left">←</button><span>THE GALLERY</span><button class="editorial-button" id="next-photo" aria-label="Scroll gallery right">→</button></div>
+      </section>
+
+      <section class="chapter chapter-letter section-pad" id="with-love" aria-labelledby="letter-title"><div class="chapter-meta"><span>With love</span><span>A personal gift</span></div><div class="letter-paper motion-photo"><p class="eyebrow motion-reveal">A little something from my heart</p><h2 class="display motion-reveal" id="letter-title">Dear Bebra <em>& Jubilee,</em></h2><p class="chapter-description motion-reveal">A personal letter will be placed here, written especially for you both.</p><span class="letter-signoff motion-reveal">Made with love.</span></div></section>
+
+      <section class="chapter chapter-closing" id="dedication" aria-labelledby="closing-title"><div class="closing-photo photo-frame motion-photo" data-photo="closing" data-placeholder="A final portrait" role="img" aria-label="Placeholder for final portrait"></div><div class="closing-copy"><p class="eyebrow motion-reveal">Bebra & Jubilee · 28 November 2026</p><h2 class="display motion-reveal" id="closing-title">And so, <em>forever begins.</em></h2><p class="closing-verse motion-reveal">“What God has joined together, let not man separate.” <span>Mark 10:9</span></p><img class="closing-logo" src="/public/kb-monogram.png" alt="KB monogram" /></div><span class="closing-placeholder" aria-hidden="true">Final portrait to come</span></section>
+    </main>
+
+    <footer><span class="footer-identity"><img src="/public/kb-monogram.png" alt="" />Bebra & Jubilee</span><p>A Beautiful Becoming · Made with love.</p><a href="#home">Back to top ↑</a></footer>
+
+    <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Photograph viewer" hidden><button class="lightbox-close" id="close-lightbox" aria-label="Close photograph">×</button><button class="lightbox-arrow" id="lightbox-prev" aria-label="Previous photograph">←</button><div class="lightbox-image photo-frame" id="lightbox-image"></div><button class="lightbox-arrow" id="lightbox-next" aria-label="Next photograph">→</button><span class="lightbox-caption" id="lightbox-caption"></span></div>
+  </body>
+</html>

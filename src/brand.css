@@ -1,0 +1,360 @@
+/* Brand identity and approved colour system. These rules override the early layout study. */
+body {
+  background: var(--color-ink);
+  color: var(--color-ivory);
+}
+.site-header {
+  padding-inline: var(--page-gutter);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  letter-spacing: 0.02em;
+}
+.brand img {
+  display: block;
+  width: 42px;
+  height: 42px;
+  flex: none;
+}
+.brand span {
+  font-size: inherit;
+  color: inherit;
+}
+.loader {
+  background: var(--color-ivory);
+  color: var(--color-ink);
+}
+.loader-logo {
+  position: absolute;
+  top: clamp(24px, 5vw, 58px);
+  left: 50%;
+  width: 56px;
+  height: 56px;
+  transform: translateX(-50%);
+  z-index: 2;
+}
+.loader .eyebrow {
+  color: var(--color-wine);
+}
+.loader-progress {
+  background: #25232040;
+}
+.loader-progress span {
+  background: var(--color-wine);
+}
+.loader-name span {
+  color: var(--color-wine);
+}
+.hero-shade {
+  background: linear-gradient(180deg, #25232055, #25232018 35%, #2523208c);
+}
+.hero-index,
+.scroll-cue {
+  bottom: 34px;
+}
+.intro {
+  background: var(--color-ivory);
+  color: var(--color-ink);
+}
+.intro-copy p:first-child {
+  color: var(--color-wine);
+}
+.composition-caption {
+  color: var(--color-ink);
+}
+.gallery {
+  background: var(--color-ink);
+}
+.dedication {
+  background: radial-gradient(circle at 50% 45%, #8b9279, #5d6656 45%, #252320);
+}
+.dedication .display em,
+.signature {
+  color: var(--color-sand);
+}
+.footer-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 1.15rem;
+}
+.footer-identity img {
+  width: 40px;
+  height: 40px;
+}
+.photo-frame:not(.has-photo) {
+  position: relative;
+}
+.hero-image.photo-frame:not(.has-photo),
+.loader-photo.photo-frame:not(.has-photo) {
+  position: absolute;
+}
+.hero-image:not(.has-photo) {
+  background-image: linear-gradient(125deg, #8b9279, #612c39 55%, #252320);
+}
+.composition-left:not(.has-photo) {
+  background-image: linear-gradient(145deg, #d9cbb5, #8b9279 65%, #4a5143);
+}
+.composition-right:not(.has-photo) {
+  background-image: linear-gradient(145deg, #612c39, #bb8246 60%, #d9cbb5);
+}
+.gallery-card:not(.has-photo) {
+  background-image: linear-gradient(145deg, #d9cbb5, #8b9279 55%, #252320);
+}
+.gallery-card:nth-child(2):not(.has-photo) {
+  background-image: linear-gradient(145deg, #612c39, #9c6b58, #d9cbb5);
+}
+.gallery-card:nth-child(3):not(.has-photo) {
+  background-image: linear-gradient(145deg, #8b9279, #d9cbb5, #612c39);
+}
+.gallery-card:nth-child(4):not(.has-photo) {
+  background-image: linear-gradient(145deg, #bb8246, #612c39, #252320);
+}
+@media (max-width: 760px) {
+  .brand span {
+    display: none;
+  }
+  .brand img {
+    width: 38px;
+    height: 38px;
+  }
+  .site-header nav a:first-child {
+    display: inline;
+  }
+  .site-header nav {
+    gap: 14px;
+  }
+  .hero-index {
+    font-size: 0.55rem;
+  }
+  .footer-identity {
+    font-size: 1rem;
+  }
+}
+
+/* 03 — Cormorant display hierarchy paired with Manrope interface type. */
+html {
+  font-family: var(--font-body);
+}
+.hero h1 {
+  font-size: clamp(4rem, 12vw, 13.75rem);
+  line-height: 0.82;
+  font-weight: 400;
+  letter-spacing: -0.045em;
+}
+.display {
+  font-size: clamp(3rem, 8vw, 9rem);
+  line-height: 0.95;
+  letter-spacing: -0.035em;
+}
+.intro .display {
+  max-width: 1050px;
+}
+.eyebrow,
+.site-header nav,
+.gallery-hint,
+.gallery-controls,
+.gallery-number,
+.composition-caption,
+.hero-index,
+.scroll-cue,
+.lightbox-caption {
+  font-family: var(--font-body);
+}
+.intro-copy p:last-child {
+  font-size: clamp(1rem, 1.2vw, 1.125rem);
+  line-height: 1.85;
+}
+.hero-subtitle {
+  font-size: clamp(0.95rem, 1.15vw, 1.1rem);
+}
+.gallery-label {
+  font-size: clamp(1.7rem, 2.7vw, 2.6rem);
+}
+
+/* 04 — Photo forms stay useful with empty art-directed slots. */
+.photo-frame {
+  border-radius: var(--photo-radius);
+  filter: none;
+}
+.photo-frame:not(.has-photo):after {
+  content: attr(data-placeholder);
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-family: var(--font-body);
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #fffdf1a8;
+  text-shadow: 0 1px 8px #25232055;
+}
+.hero-image:not(.has-photo):after {
+  top: 76%;
+  font-size: 0.6rem;
+  letter-spacing: 0.3em;
+}
+.photo-cinematic {
+  background-position: center;
+  background-size: cover;
+}
+.photo-portrait {
+  background-position: center;
+  background-size: cover;
+  aspect-ratio: 3/4;
+}
+.photo-printed {
+  border: var(--photo-border) solid var(--color-sand);
+  background-clip: padding-box;
+  box-shadow: 0 18px 38px #25232021;
+}
+.photo-stack {
+  isolation: isolate;
+}
+.photo-stack .photo-printed {
+  transition: transform var(--duration-normal) var(--ease-reveal);
+}
+.photo-stack .photo-printed:hover {
+  z-index: 2;
+}
+.gallery-card:not(.has-photo):after {
+  inset: auto;
+  left: 50%;
+  top: 45%;
+  transform: translate(-50%, -50%);
+  background: none;
+}
+.gallery-card .gallery-number,
+.gallery-card .gallery-label {
+  z-index: 3;
+}
+.loader-photo:not(.has-photo):after {
+  content: "A moment in time";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-body);
+  font-size: 0.6rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #fff;
+}
+@media (max-width: 760px) {
+  .hero h1 {
+    font-size: clamp(4rem, 16vw, 6rem);
+  }
+  .display {
+    font-size: clamp(3rem, 11vw, 4.5rem);
+  }
+  .intro-copy p:last-child {
+    font-size: 1rem;
+  }
+  .photo-printed {
+    border-width: 6px;
+  }
+  .photo-frame:not(.has-photo):after {
+    font-size: 0.55rem;
+    letter-spacing: 0.13em;
+  }
+}
+
+/* 05 — 12-column editorial grid, 4 columns on phones, with an 8px spacing rhythm. */
+.section-pad {
+  padding-block: var(--section-spacing-desktop);
+  padding-inline: max(
+    var(--page-gutter),
+    calc((100vw - var(--content-max-width)) / 2)
+  );
+}
+.editorial-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: var(--grid-gap);
+}
+.intro > * {
+  grid-column: 1/-1;
+}
+.intro .eyebrow,
+.intro .display,
+.intro-copy {
+  justify-self: center;
+}
+.intro .photo-composition {
+  width: min(100%, 1150px);
+}
+.section-heading {
+  align-items: end;
+}
+.chapter-heading > div {
+  grid-column: 1/10;
+}
+.chapter-heading > .gallery-hint {
+  grid-column: 10/-1;
+  justify-self: end;
+  text-align: right;
+}
+.gallery-track {
+  gap: var(--grid-gap);
+}
+.gallery-controls {
+  gap: var(--space-3);
+}
+.site-header {
+  gap: var(--space-4);
+}
+.site-header nav {
+  gap: var(--space-4);
+}
+@media (max-width: 760px) {
+  :root {
+    --grid-gap: 12px;
+  }
+  .section-pad {
+    padding-inline: 20px;
+    padding-block: var(--section-spacing-mobile);
+  }
+  .editorial-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .chapter-heading > div {
+    grid-column: 1/-1;
+  }
+  .chapter-heading > .gallery-hint {
+    display: none;
+  }
+  .site-header nav {
+    gap: var(--space-2);
+  }
+}
+
+/* 06 — Shared controls and chapter primitives. */
+.chapter-heading .eyebrow {
+  margin: 0 0 var(--space-2);
+}
+.editorial-button {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  transition:
+    background var(--duration-fast),
+    color var(--duration-fast),
+    transform var(--duration-fast);
+}
+.editorial-button:hover {
+  transform: translateY(-2px);
+}
+.gallery-card:focus-visible,
+.editorial-button:focus-visible {
+  outline: 2px solid var(--color-sand);
+  outline-offset: 5px;
+}

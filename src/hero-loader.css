@@ -1,0 +1,419 @@
+/* 07 — Homepage as the opening spread of a photographic album. */
+.hero {
+  background: var(--color-ivory);
+  color: var(--color-ink);
+  isolation: isolate;
+  min-height: 680px;
+}
+.site-header {
+  color: var(--color-ink);
+}
+.hero-art {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.hero-card {
+  position: absolute;
+  width: clamp(180px, 26vw, 430px);
+  height: clamp(300px, 52vh, 620px);
+  top: 43%;
+  left: 50%;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.9);
+  transition:
+    opacity 1.2s var(--ease-reveal),
+    transform 1.5s var(--ease-reveal);
+  overflow: hidden;
+}
+.hero-card.photo-frame:not(.has-photo),
+.loader-card.photo-frame:not(.has-photo) {
+  position: absolute;
+}
+.hero-card-one {
+  z-index: 1;
+  background-image: linear-gradient(145deg, #8b9279, #d9cbb5 70%, #252320);
+  transition-delay: 0.06s;
+}
+.hero-card-two {
+  z-index: 3;
+  background-image: linear-gradient(145deg, #612c39, #a77c67 58%, #d9cbb5);
+  transition-delay: 0.14s;
+}
+.hero-card-three {
+  z-index: 2;
+  background-image: linear-gradient(145deg, #d9cbb5, #8b9279 60%, #612c39);
+  transition-delay: 0.22s;
+}
+.is-ready .hero-card,
+.is-art-ready .hero-card {
+  opacity: 1;
+}
+.is-ready .hero-card-one,
+.is-art-ready .hero-card-one {
+  transform: translate(calc(-50% - min(23vw, 350px)), -51%) rotate(-10deg);
+}
+.is-ready .hero-card-two,
+.is-art-ready .hero-card-two {
+  transform: translate(-50%, -56%) rotate(-1deg);
+}
+.is-ready .hero-card-three,
+.is-art-ready .hero-card-three {
+  transform: translate(calc(-50% + min(23vw, 350px)), -47%) rotate(9deg);
+}
+.hero-copy {
+  margin-top: clamp(230px, 34vh, 360px);
+  padding-bottom: 50px;
+  z-index: 4;
+}
+.hero-copy .eyebrow {
+  color: var(--color-wine);
+}
+.hero h1 {
+  font-size: clamp(5rem, 13vw, 13.75rem);
+  white-space: nowrap;
+  text-shadow: 0 2px 26px #f4f0e7a0;
+}
+.hero .ampersand {
+  color: var(--color-wine);
+}
+.hero-subtitle {
+  font-family: var(--font-display);
+  font-size: clamp(1.55rem, 2.6vw, 2.6rem);
+  font-style: italic;
+  color: var(--color-wine);
+  margin-top: var(--space-3);
+}
+.hero-art-note {
+  position: absolute;
+  z-index: 2;
+  top: 44%;
+  font-size: 0.62rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  writing-mode: vertical-rl;
+}
+.hero-art-note-left {
+  left: var(--page-gutter);
+  transform: rotate(180deg);
+}
+.hero-art-note-right {
+  right: var(--page-gutter);
+}
+.hero-index,
+.scroll-cue {
+  color: var(--color-ink);
+}
+
+/* 08 — Three placeholder prints arrive, stack and hand off to matching hero prints. */
+.loader {
+  transform: none;
+  background: var(--color-ivory);
+  transition:
+    opacity 0.7s var(--ease-smooth),
+    background 0.8s var(--ease-smooth);
+  pointer-events: all;
+}
+.loader.is-finished {
+  transform: none;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.loader-stack {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.loader-card {
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  width: clamp(150px, 23vw, 380px);
+  height: clamp(240px, 45vh, 560px);
+  border: var(--photo-border) solid var(--color-sand);
+  border-radius: var(--photo-radius);
+  box-shadow: 0 20px 45px #25232026;
+  opacity: 0;
+  transform: translate(-50%, 75vh) rotate(0);
+  transition:
+    opacity var(--duration-normal) var(--ease-reveal),
+    transform var(--duration-slow) var(--ease-reveal);
+}
+.loader-card-one {
+  z-index: 1;
+  background-image: linear-gradient(145deg, #8b9279, #d9cbb5 70%, #252320);
+}
+.loader-card-two {
+  z-index: 2;
+  background-image: linear-gradient(145deg, #612c39, #a77c67 58%, #d9cbb5);
+  transition-delay: 0.18s;
+}
+.loader-card-three {
+  z-index: 3;
+  background-image: linear-gradient(145deg, #d9cbb5, #8b9279 60%, #612c39);
+  transition-delay: 0.36s;
+}
+.loader.is-entering .loader-card {
+  opacity: 1;
+  transform: translate(-50%, -50%) rotate(0);
+}
+.loader.is-stacked .loader-card-one {
+  transform: translate(calc(-50% - 18%), -54%) rotate(-10deg);
+}
+.loader.is-stacked .loader-card-two {
+  transform: translate(-50%, -52%) rotate(-1deg);
+}
+.loader.is-stacked .loader-card-three {
+  transform: translate(calc(-50% + 18%), -50%) rotate(9deg);
+}
+.loader.is-handoff {
+  background: transparent;
+}
+.loader.is-handoff .loader-card-one {
+  transform: translate(calc(-50% - min(23vw, 350px)), -51%) rotate(-10deg);
+}
+.loader.is-handoff .loader-card-two {
+  transform: translate(-50%, -56%) rotate(-1deg);
+}
+.loader.is-handoff .loader-card-three {
+  transform: translate(calc(-50% + min(23vw, 350px)), -47%) rotate(9deg);
+}
+.loader.is-handoff .loader-card {
+  opacity: 0;
+}
+.loader-logo,
+.loader-label,
+.loader-name,
+.loader-progress,
+.loader-count {
+  transition: opacity 0.45s;
+}
+.loader.is-handoff .loader-logo,
+.loader.is-handoff .loader-label,
+.loader.is-handoff .loader-name,
+.loader.is-handoff .loader-progress,
+.loader.is-handoff .loader-count {
+  opacity: 0;
+}
+.loader-label {
+  position: absolute;
+  top: 68%;
+  margin: 0 !important;
+  color: var(--color-wine);
+}
+.loader-name {
+  position: absolute;
+  top: 74%;
+  font-size: clamp(2.8rem, 7vw, 7rem);
+  line-height: 1;
+}
+.loader-progress {
+  position: absolute;
+  bottom: 10%;
+  margin: 0;
+}
+.loader-count {
+  position: absolute;
+  bottom: 6%;
+  margin: 0;
+}
+.loader.is-returning .loader-card {
+  opacity: 0;
+}
+.loader.is-returning .loader-name {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+/* The handoff uses the hero's exact frame geometry, so the prints stay in place. */
+.loader-card {
+  top: 43%;
+  width: clamp(180px, 26vw, 430px);
+  height: clamp(300px, 52vh, 620px);
+  box-shadow: 0 18px 38px #25232021;
+}
+.loader-logo {
+  top: 20px;
+  width: 48px;
+  height: 48px;
+  z-index: 10;
+  filter: drop-shadow(0 2px 8px #f4f0e7b8);
+}
+.loader-card-two {
+  z-index: 3;
+}
+.loader-card-three {
+  z-index: 2;
+}
+.loader.is-handoff.is-entering .loader-card {
+  opacity: 0;
+  transition: opacity 0.45s var(--ease-smooth);
+}
+.hero-card {
+  will-change: transform, opacity;
+}
+.hero {
+  min-height: 0;
+}
+/* Match the loader's viewport coordinates before its prints fade away. */
+.is-art-ready .hero-card {
+  transition: none;
+}
+.is-art-ready .name,
+.is-art-ready .ampersand {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 0.65s ease,
+    transform 0.65s var(--ease-reveal);
+}
+.loader.is-handoff .loader-logo,
+.loader.is-handoff .loader-label,
+.loader.is-handoff .loader-name,
+.loader.is-handoff .loader-progress,
+.loader.is-handoff .loader-count {
+  transition: opacity 0.22s ease;
+  opacity: 0;
+}
+/* Prints arrive from separate edges, then settle into the hero composition. */
+.loader-card-one {
+  transform: translate(calc(-50% - 75vw), -110%) rotate(-28deg);
+}
+.loader-card-two {
+  transform: translate(-50%, 75vh) rotate(16deg);
+}
+.loader-card-three {
+  transform: translate(calc(-50% + 75vw), -115%) rotate(27deg);
+}
+.loader.is-entering .loader-card-one {
+  opacity: 1;
+  transform: translate(calc(-50% - min(23vw, 350px)), -51%) rotate(-10deg);
+}
+.loader.is-entering .loader-card-two {
+  opacity: 1;
+  transform: translate(-50%, -56%) rotate(-1deg);
+}
+.loader.is-entering .loader-card-three {
+  opacity: 1;
+  transform: translate(calc(-50% + min(23vw, 350px)), -47%) rotate(9deg);
+}
+.loader.is-stacked .loader-card-one {
+  transform: translate(calc(-50% - min(23vw, 350px)), -51%) rotate(-10deg);
+}
+.loader.is-stacked .loader-card-two {
+  transform: translate(-50%, -56%) rotate(-1deg);
+}
+.loader.is-stacked .loader-card-three {
+  transform: translate(calc(-50% + min(23vw, 350px)), -47%) rotate(9deg);
+}
+.loader-card {
+  transition-duration: 0.6s, 1.25s;
+}
+
+@media (max-width: 760px) {
+  .hero {
+    min-height: 650px;
+  }
+  .hero {
+    min-height: 0;
+  }
+  .hero-card {
+    width: clamp(130px, 51vw, 240px);
+    height: clamp(220px, 42vh, 390px);
+    top: 40%;
+  }
+  .is-ready .hero-card-one,
+  .is-art-ready .hero-card-one {
+    transform: translate(calc(-50% - 25vw), -49%) rotate(-11deg);
+  }
+  .is-ready .hero-card-two,
+  .is-art-ready .hero-card-two {
+    transform: translate(-50%, -53%) rotate(-1deg);
+  }
+  .is-ready .hero-card-three,
+  .is-art-ready .hero-card-three {
+    transform: translate(calc(-50% + 25vw), -47%) rotate(10deg);
+  }
+  .hero-copy {
+    margin-top: clamp(255px, 36vh, 370px);
+    padding-inline: 15px;
+  }
+  .hero h1 {
+    font-size: clamp(3.6rem, 15vw, 6rem);
+    white-space: normal;
+    flex-wrap: wrap;
+    gap: 0 9px;
+  }
+  .hero .name-two {
+    width: 100%;
+  }
+  .hero-art-note {
+    display: none;
+  }
+  .hero-card.photo-printed {
+    border-width: 5px;
+  }
+  .loader-card {
+    width: 51vw;
+    height: 42vh;
+    top: 40%;
+    border-width: 5px;
+  }
+  .loader-card {
+    width: clamp(130px, 51vw, 240px);
+    height: clamp(220px, 42vh, 390px);
+  }
+  .loader.is-handoff .loader-card-one {
+    transform: translate(calc(-50% - 25vw), -49%) rotate(-11deg);
+  }
+  .loader.is-handoff .loader-card-two {
+    transform: translate(-50%, -53%) rotate(-1deg);
+  }
+  .loader.is-handoff .loader-card-three {
+    transform: translate(calc(-50% + 25vw), -47%) rotate(10deg);
+  }
+  .loader.is-entering .loader-card-one,
+  .loader.is-stacked .loader-card-one {
+    transform: translate(calc(-50% - 25vw), -49%) rotate(-11deg);
+  }
+  .loader.is-entering .loader-card-two,
+  .loader.is-stacked .loader-card-two {
+    transform: translate(-50%, -53%) rotate(-1deg);
+  }
+  .loader.is-entering .loader-card-three,
+  .loader.is-stacked .loader-card-three {
+    transform: translate(calc(-50% + 25vw), -47%) rotate(10deg);
+  }
+  .loader-name {
+    font-size: clamp(2.6rem, 11vw, 4.2rem);
+    top: 71%;
+  }
+  .loader-label {
+    top: 65%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loader,
+  .loader-card,
+  .hero-card {
+    transition: none !important;
+  }
+  .hero-card {
+    opacity: 1;
+    transform: translate(-50%, -50%) !important;
+  }
+  .hero-card-one {
+    transform: translate(calc(-50% - 25vw), -50%) rotate(-10deg) !important;
+  }
+  .hero-card-three {
+    transform: translate(calc(-50% + 25vw), -50%) rotate(9deg) !important;
+  }
+}
+body.is-loading {
+  overflow: hidden;
+}
+html {
+  scroll-behavior: auto;
+}

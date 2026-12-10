@@ -1,0 +1,715 @@
+/* 09 — Colour and composition change with each chapter. */
+.chapter {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.chapter-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  opacity: 0.7;
+  margin-bottom: clamp(48px, 7vw, 120px);
+}
+.chapter-layout {
+  align-items: center;
+  min-height: clamp(500px, 60vw, 800px);
+}
+.chapter-copy {
+  position: relative;
+  z-index: 2;
+}
+.chapter-description {
+  font-size: clamp(0.95rem, 1.3vw, 1.1rem);
+  line-height: 1.85;
+  max-width: 390px;
+  margin: 32px 0 0;
+}
+.chapter-center {
+  text-align: center;
+  max-width: 1000px;
+  margin: 0 auto 72px;
+}
+.chapter-center .chapter-description {
+  margin: 32px auto 0;
+}
+.chapter .display {
+  font-size: clamp(4rem, 9vw, 10rem);
+}
+.chapter-photo,
+.covenant-photo,
+.together-photo,
+.joy-photo,
+.between-photo,
+.closing-photo {
+  background-size: cover;
+  background-position: center;
+}
+.chapter-before {
+  background: var(--color-sand);
+  color: var(--color-ink);
+}
+.chapter-before {
+  padding-top: clamp(110px, 15vw, 220px);
+  padding-bottom: clamp(120px, 16vw, 240px);
+}
+.before-curtain {
+  position: absolute;
+  inset: 0 0 auto;
+  height: clamp(90px, 13vw, 180px);
+  background: var(--color-ivory);
+  clip-path: ellipse(82% 100% at 50% 0);
+  display: grid;
+  place-items: start center;
+  padding-top: 20px;
+  text-transform: uppercase;
+  letter-spacing: 0.25em;
+  font-size: 0.58rem;
+  color: var(--color-wine);
+  opacity: 0.75;
+}
+.before-heading {
+  max-width: 800px;
+  margin: 0 0 clamp(55px, 9vw, 130px) 7%;
+}
+.chapter-before .before-heading .display {
+  font-size: clamp(5.2rem, 12vw, 12rem);
+  line-height: 0.84;
+  max-width: 850px;
+}
+.before-heading .chapter-description {
+  max-width: 510px;
+  margin-left: clamp(0px, 19vw, 280px);
+  font-size: clamp(1rem, 1.5vw, 1.25rem);
+}
+.before-composition {
+  position: relative;
+  min-height: clamp(690px, 77vw, 1100px);
+  align-items: start;
+}
+.animated-photograph {
+  will-change: transform;
+}
+.before-primary {
+  grid-column: 2/9;
+  grid-row: 1;
+  height: clamp(490px, 64vw, 900px);
+  transform: rotate(-4deg);
+  background-image: linear-gradient(145deg, #b4aa91, #756a64 55%, #612c39);
+}
+.before-detail {
+  grid-column: 8/12;
+  grid-row: 1;
+  height: clamp(320px, 43vw, 600px);
+  margin-top: clamp(170px, 25vw, 370px);
+  transform: rotate(7deg);
+  z-index: 2;
+  background-image: linear-gradient(145deg, #8b9279, #d9cbb5 55%, #a98375);
+}
+.before-caption {
+  grid-column: 2/7;
+  grid-row: 1;
+  align-self: end;
+  margin-bottom: 20px;
+  font-size: 0.62rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.chapter-before .animated-photograph.motion-photo::before {
+  background: var(--color-sand);
+}
+.before-detail.motion-photo::before {
+  transition-delay: 0.18s;
+}
+.chapter-before .chapter-copy {
+  grid-column: 2/7;
+}
+.chapter-before .chapter-photo {
+  grid-column: 8/12;
+  height: min(66vw, 700px);
+  max-height: 700px;
+  min-height: 450px;
+  transform: rotate(5deg);
+}
+.chapter-before .chapter-side-note {
+  position: absolute;
+  right: var(--page-gutter);
+  bottom: 80px;
+  writing-mode: vertical-rl;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  font-size: 0.65rem;
+}
+.chapter-covenant {
+  background: var(--color-wine);
+  color: var(--color-ivory);
+}
+.chapter-covenant em {
+  color: var(--color-sand);
+}
+.covenant-photo {
+  height: clamp(430px, 65vw, 850px);
+  width: min(100%, 1400px);
+  margin: 0 auto;
+  background-image: linear-gradient(135deg, #9f7b68, #4f2633 65%, #2c2029);
+}
+.chapter-together {
+  background: var(--color-ivory);
+  color: var(--color-ink);
+}
+.chapter-together .chapter-copy {
+  grid-column: 5/10;
+  text-align: center;
+}
+.chapter-together .chapter-description {
+  margin-inline: auto;
+}
+.together-photo {
+  height: clamp(340px, 42vw, 590px);
+  min-width: 0;
+}
+.together-photo-one {
+  grid-column: 1/5;
+  grid-row: 1;
+  transform: rotate(-7deg);
+  background-image: linear-gradient(145deg, #a9aa8c, #d9cbb5, #655e5d);
+}
+.together-photo-two {
+  grid-column: 10/13;
+  grid-row: 1;
+  transform: rotate(8deg);
+  background-image: linear-gradient(145deg, #b88973, #612c39, #d9cbb5);
+}
+.chapter-joy {
+  background: var(--color-olive);
+  color: var(--color-ink);
+}
+.chapter-joy .display em {
+  color: var(--color-wine);
+}
+.joy-photos {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: center;
+  gap: clamp(10px, 3vw, 50px);
+  max-width: 1300px;
+  margin: auto;
+}
+.joy-photo {
+  height: clamp(280px, 39vw, 540px);
+}
+.joy-photo:nth-child(1) {
+  transform: rotate(-8deg);
+  background-image: linear-gradient(145deg, #d9cbb5, #a06467, #612c39);
+}
+.joy-photo:nth-child(2) {
+  transform: translateY(35px) rotate(4deg);
+  background-image: linear-gradient(145deg, #bb8246, #d9cbb5, #8b9279);
+}
+.joy-photo:nth-child(3) {
+  transform: rotate(10deg);
+  background-image: linear-gradient(145deg, #612c39, #9a7266, #d9cbb5);
+}
+.chapter-between {
+  background: var(--color-sand);
+  color: var(--color-ink);
+}
+.chapter-between .chapter-copy {
+  grid-column: 2/8;
+}
+.between-photo {
+  grid-column: 9/13;
+  height: clamp(320px, 52vw, 680px);
+  background-image: linear-gradient(135deg, #9b8d78, #6d7464, #612c39);
+}
+.gallery {
+  border-top: 1px solid #f4f0e72b;
+}
+.gallery .display em {
+  color: var(--color-sand);
+}
+.chapter-letter {
+  background: var(--color-wine);
+  color: var(--color-ivory);
+}
+.letter-paper {
+  width: min(100%, 940px);
+  min-height: 560px;
+  margin: 0 auto;
+  padding: clamp(40px, 7vw, 110px);
+  background: var(--color-ivory);
+  color: var(--color-ink);
+  box-shadow: 0 35px 85px #21151a40;
+  text-align: center;
+}
+.letter-paper .display {
+  font-size: clamp(3.6rem, 7vw, 7rem);
+}
+.letter-paper .chapter-description {
+  max-width: 500px;
+  margin: 40px auto;
+}
+.letter-signoff {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 2rem;
+  color: var(--color-wine);
+}
+.chapter-closing {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  background: var(--color-ink);
+  color: var(--color-ivory);
+  padding: 120px 20px;
+}
+.closing-photo {
+  position: absolute !important;
+  inset: 0;
+  opacity: 0.28;
+  background-image: linear-gradient(145deg, #8b9279, #612c39 60%, #252320);
+}
+.closing-photo:not(.has-photo):after {
+  top: 78%;
+}
+.closing-copy {
+  position: relative;
+  z-index: 2;
+  max-width: 1000px;
+}
+.closing-copy .display em {
+  color: var(--color-sand);
+}
+.closing-verse {
+  font-family: var(--font-display);
+  font-size: clamp(1.4rem, 2.2vw, 2.2rem);
+  line-height: 1.4;
+  margin: 40px auto;
+}
+.closing-verse span {
+  display: block;
+  font-family: var(--font-body);
+  font-size: 0.65rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  margin-top: 20px;
+}
+.closing-logo {
+  width: 60px;
+  height: 60px;
+  margin-top: 40px;
+}
+
+/* 10 — Shared timings: text 600–1000ms, photographs 800–1200ms, chapters 1000–1600ms. */
+.motion-reveal {
+  opacity: 0;
+  transform: translateY(30px);
+  transition:
+    opacity var(--motion-text) var(--ease-reveal),
+    transform var(--motion-text) var(--ease-reveal);
+}
+.motion-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+.chapter .chapter-meta:after {
+  content: "";
+  position: absolute;
+  left: var(--page-gutter);
+  right: var(--page-gutter);
+  top: clamp(205px, 19vw, 340px);
+  height: 1px;
+  background: currentColor;
+  opacity: 0.25;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--motion-chapter) var(--ease-smooth);
+}
+.chapter.is-visible .chapter-meta:after {
+  transform: scaleX(1);
+}
+.gallery-card,
+.photo-stack .photo-printed {
+  transition-duration: var(--motion-hover);
+}
+.site-header a,
+footer a {
+  transition: opacity var(--motion-fast);
+}
+.chapter-copy .motion-reveal:nth-child(2),
+.chapter-center .motion-reveal:nth-child(2) {
+  transition-delay: 100ms;
+}
+.chapter-copy .motion-reveal:nth-child(3),
+.chapter-center .motion-reveal:nth-child(3) {
+  transition-delay: 200ms;
+}
+.joy-photo:nth-child(2) {
+  transition-delay: 120ms;
+}
+.joy-photo:nth-child(3) {
+  transition-delay: 240ms;
+}
+@media (max-width: 760px) {
+  .chapter-before {
+    padding-top: 130px;
+    padding-bottom: 110px;
+  }
+  .before-curtain {
+    height: 105px;
+    clip-path: ellipse(100% 100% at 50% 0);
+  }
+  .before-heading {
+    margin: 0 0 70px;
+  }
+  .chapter-before .before-heading .display {
+    font-size: clamp(4.2rem, 17vw, 7rem);
+  }
+  .before-heading .chapter-description {
+    margin: 26px 0 0;
+    max-width: 350px;
+  }
+  .before-composition {
+    min-height: 145vw;
+  }
+  .before-primary {
+    grid-column: 1/5;
+    width: 83%;
+    height: 116vw;
+    max-height: 620px;
+  }
+  .before-detail {
+    grid-column: 2/5;
+    justify-self: end;
+    width: 65%;
+    height: 80vw;
+    max-height: 440px;
+    margin-top: 72vw;
+  }
+  .before-caption {
+    grid-column: 1/5;
+    align-self: end;
+    margin-bottom: 0;
+    max-width: 180px;
+    line-height: 1.8;
+  }
+  .chapter-meta {
+    margin-bottom: 48px;
+  }
+  .chapter-layout {
+    min-height: 0;
+    row-gap: 50px;
+  }
+  .chapter .display {
+    font-size: clamp(3.5rem, 12vw, 5rem);
+  }
+  .chapter-before .chapter-copy,
+  .chapter-between .chapter-copy,
+  .chapter-together .chapter-copy {
+    grid-column: 1/-1;
+  }
+  .chapter-before .chapter-photo {
+    grid-column: 1/-1;
+    height: 110vw;
+    min-height: 0;
+    width: 80%;
+    justify-self: center;
+  }
+  .chapter-before .chapter-side-note {
+    display: none;
+  }
+  .covenant-photo {
+    height: 115vw;
+  }
+  .chapter-together .chapter-copy {
+    grid-row: 1;
+  }
+  .together-photo-one {
+    grid-column: 1/3;
+    grid-row: 2;
+    height: 66vw;
+  }
+  .together-photo-two {
+    grid-column: 3/5;
+    grid-row: 2;
+    height: 66vw;
+  }
+  .joy-photos {
+    gap: 8px;
+    margin-inline: -10px;
+  }
+  .joy-photo {
+    height: 62vw;
+    border-width: 4px;
+  }
+  .joy-photo:nth-child(2) {
+    transform: translateY(18px) rotate(4deg);
+  }
+  .between-photo {
+    grid-column: 1/-1;
+    height: 95vw;
+    width: 80%;
+    justify-self: end;
+  }
+  .letter-paper {
+    min-height: 480px;
+    padding: 60px 24px;
+  }
+  .chapter-closing {
+    min-height: 700px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .motion-reveal,
+  .motion-photo {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .chapter .chapter-meta:after {
+    transform: none;
+    transition: none;
+  }
+}
+
+/* A composited paper curtain uncovers each image without clipping the image itself. */
+.motion-photo {
+  position: relative;
+  clip-path: none;
+  opacity: 1;
+  overflow: hidden;
+}
+.motion-photo::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: 2;
+  background: var(--color-sand);
+  transform: scaleY(1);
+  transform-origin: bottom;
+  transition: transform 0.95s var(--ease-reveal);
+  pointer-events: none;
+}
+.motion-photo.is-visible::before {
+  transform: scaleY(0);
+}
+.chapter-covenant .motion-photo::before,
+.chapter-letter .motion-photo::before {
+  background: var(--color-wine);
+}
+.chapter-together .motion-photo::before {
+  background: var(--color-ivory);
+}
+.chapter-joy .motion-photo::before {
+  background: var(--color-olive);
+}
+.chapter-closing .motion-photo::before {
+  background: var(--color-ink);
+}
+.closing-photo.motion-photo {
+  opacity: 0.28;
+}
+.chapter.is-visible .chapter-meta {
+  transition: opacity 0.6s ease;
+  opacity: 0.7;
+}
+.chapter:not(.is-visible) .chapter-meta {
+  opacity: 0.25;
+}
+.chapter.is-visible .chapter-copy .display,
+.chapter.is-visible .chapter-center .display {
+  transition-delay: 0.12s;
+}
+.chapter-meta span {
+  transition:
+    transform 0.85s var(--ease-reveal),
+    opacity 0.7s ease;
+}
+.chapter:not(.is-visible) .chapter-meta span:first-child {
+  transform: translateX(-22px);
+  opacity: 0.4;
+}
+.chapter:not(.is-visible) .chapter-meta span:last-child {
+  transform: translateX(22px);
+  opacity: 0.4;
+}
+.chapter.is-visible .chapter-meta span {
+  transform: translateX(0);
+  opacity: 1;
+}
+.closing-photo:not(.has-photo)::after {
+  content: none;
+}
+.closing-placeholder {
+  position: absolute;
+  z-index: 3;
+  bottom: 32px;
+  left: 50%;
+  transform: translateX(-50%);
+  font: 600 0.58rem var(--font-body);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--color-sand);
+  opacity: 0.8;
+}
+.chapter-closing:has(.closing-photo.has-photo) .closing-placeholder {
+  display: none;
+}
+.marquee div {
+  will-change: transform;
+}
+@media (prefers-reduced-motion: reduce) {
+  .motion-photo::before {
+    display: none;
+  }
+  .motion-photo {
+    opacity: 1;
+  }
+  .closing-photo.motion-photo {
+    opacity: 0.28;
+  }
+}
+
+/* The scrapbook prints respond to pointer, touch, and keyboard selection. */
+.intro .photo-stack .photo-printed,
+.chapter-joy .photo-stack .photo-printed {
+  cursor: pointer;
+  transition:
+    transform 0.55s var(--ease-reveal),
+    box-shadow 0.55s var(--ease-reveal);
+}
+.intro .photo-stack .photo-printed.is-selected,
+.chapter-joy .photo-stack .photo-printed.is-selected {
+  z-index: 5;
+  transform: translateY(-20px) rotate(0) scale(1.04);
+  box-shadow: 0 32px 65px #25232050;
+}
+.photo-cursor {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  background: var(--color-wine);
+  color: var(--color-ivory);
+  font: 600 0.6rem var(--font-body);
+  letter-spacing: 0.12em;
+  pointer-events: none;
+  opacity: 0;
+  scale: 0.6;
+  transition:
+    opacity 0.2s ease,
+    scale 0.25s var(--ease-reveal);
+  will-change: transform;
+}
+.photo-cursor.is-active {
+  opacity: 1;
+  scale: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  body:has(.photo-cursor) .gallery-card,
+  body:has(.photo-cursor) .intro .photo-stack .photo-printed,
+  body:has(.photo-cursor) .chapter-joy .photo-stack .photo-printed {
+    cursor: none;
+  }
+}
+@media (max-width: 760px) {
+  .intro .photo-stack .photo-printed.is-selected,
+  .chapter-joy .photo-stack .photo-printed.is-selected {
+    transform: translateY(-12px) rotate(0) scale(1.025);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .photo-cursor {
+    display: none;
+  }
+  .intro .photo-stack .photo-printed,
+  .chapter-joy .photo-stack .photo-printed {
+    transition: none;
+  }
+}
+
+/* Covenant: a large ceremony image with intimate details and a quiet verse. */
+.chapter-covenant{padding-bottom:clamp(120px,15vw,220px)}
+.chapter-covenant::before{content:"";position:absolute;inset:0 0 auto;height:clamp(80px,12vw,180px);background:var(--color-sand);clip-path:ellipse(85% 100% at 50% 0);pointer-events:none}
+.covenant-heading{margin-top:clamp(60px,8vw,120px)}
+.covenant-heading .chapter-description{font-family:var(--font-display);font-style:italic;font-size:clamp(1.8rem,3vw,3rem)}
+.covenant-composition{position:relative;width:min(100%,1400px);height:clamp(650px,76vw,1080px);margin:auto}
+.covenant-main{position:absolute!important;inset:3% 12% 18%;background-image:linear-gradient(135deg,#8b746c,#4f2633 65%,#2c2029)}
+.covenant-detail{position:absolute!important;width:25%;height:38%;z-index:2}
+.covenant-detail-one{left:1%;top:28%;transform:rotate(-5deg);background-image:linear-gradient(145deg,#7e6b60,#b39d90,#492332)}
+.covenant-detail-two{right:0;bottom:0;transform:rotate(6deg);background-image:linear-gradient(145deg,#c6b6a1,#8d6b65,#4a2833)}
+.scripture-reveal{text-align:center;margin:clamp(100px,13vw,190px) auto 0;max-width:1000px;opacity:0;transform:translateY(40px);transition:opacity 1.2s ease,transform 1.2s var(--ease-reveal)}
+.scripture-reveal.is-visible{opacity:1;transform:none}
+.scripture-reveal p{font-family:var(--font-display);font-size:clamp(2.8rem,6vw,7rem);line-height:1.08}
+.scripture-reveal em{color:var(--color-sand)}
+.scripture-reveal cite{display:block;margin-top:38px;font:600 .7rem var(--font-body);font-style:normal;letter-spacing:.25em;text-transform:uppercase}
+
+/* Better Together: a three-print scrapbook set against oversized type. */
+.together-stage{position:relative;min-height:clamp(750px,82vw,1150px);text-align:center;isolation:isolate}
+.together-stage>.eyebrow{position:relative;z-index:3}
+.together-back-title{position:absolute;z-index:0;inset:6% 0 auto;line-height:1.25!important;font-size:clamp(7rem,18vw,19rem)!important}
+.together-back-title em{display:block;color:var(--color-wine)}
+.together-print{position:absolute!important;z-index:2;width:32%;height:clamp(400px,47vw,650px);top:27%;box-shadow:0 30px 70px #25232030;cursor:pointer;transition:transform .5s var(--ease-reveal),box-shadow .5s ease}
+.together-print-one{left:5%;transform:rotate(-11deg);background-image:linear-gradient(145deg,#c9bba5,#8b9279,#625d5a)}
+.together-print-two{left:34%;z-index:3;top:23%;transform:rotate(-2deg);background-image:linear-gradient(145deg,#ad8a78,#612c39,#d9cbb5)}
+.together-print-three{right:4%;transform:rotate(10deg);background-image:linear-gradient(145deg,#8b9279,#aaa88c,#6a5053)}
+.together-print:hover,.together-print.is-selected{z-index:5;transform:translateY(-24px) rotate(0deg) scale(1.035);box-shadow:0 40px 80px #2523204a}
+.together-ending{text-align:center;max-width:400px;margin:0 auto 60px;line-height:1.8}
+@media(max-width:760px){.covenant-composition{height:125vw;min-height:470px}.covenant-main{inset:0 7% 15%}.covenant-detail{width:35%;height:42%}.covenant-detail-one{left:0;top:35%}.covenant-detail-two{right:0}.scripture-reveal{margin-top:100px}.together-stage{min-height:130vw}.together-back-title{font-size:clamp(4.8rem,19vw,9rem)!important;top:8%}.together-print{width:43%;height:68vw;top:36%;border-width:7px}.together-print-one{left:0}.together-print-two{left:28%;top:31%}.together-print-three{right:0}}
+@media(prefers-reduced-motion:reduce){.scripture-reveal{opacity:1;transform:none;transition:none}.together-print{transition:none}}
+
+/* Chapters IV and V: an exuberant scrapbook followed by a quiet editorial pause. */
+.chapter-joy{padding-top:clamp(130px,15vw,220px);padding-bottom:clamp(110px,12vw,180px)}
+.chapter-joy::before{content:"";position:absolute;inset:0 0 auto;height:clamp(65px,9vw,130px);background:var(--color-ivory);clip-path:ellipse(85% 100% at 50% 0);pointer-events:none}
+.chapter-joy .chapter-center{margin-bottom:clamp(65px,9vw,140px)}
+.chapter-joy .chapter-description{font-family:var(--font-display);font-style:italic;font-size:clamp(1.5rem,2.8vw,2.8rem);max-width:680px;line-height:1.25}
+.chapter-joy .joy-photos{position:relative;display:block;width:min(100%,1200px);height:clamp(510px,69vw,900px);margin:0 auto 80px}
+.chapter-joy .joy-photo{position:absolute!important;box-shadow:0 25px 55px #25232040;border:8px solid var(--color-ivory);height:68%;width:34%;transition:transform .55s var(--ease-reveal),box-shadow .55s ease}
+.chapter-joy .joy-photo-1{left:3%;top:19%;transform:rotate(-10deg);z-index:2}
+.chapter-joy .joy-photo-2{left:31%;top:0;height:83%;width:40%;transform:rotate(3deg);z-index:3}
+.chapter-joy .joy-photo-3{right:2%;top:22%;transform:rotate(10deg);z-index:4}
+.chapter-joy .joy-photo:hover,.chapter-joy .joy-photo.is-selected{transform:translateY(-18px) rotate(0) scale(1.04);z-index:6}
+.joy-ribbon{display:flex;overflow:hidden;white-space:nowrap;margin:0 calc(-1 * var(--page-gutter)) clamp(85px,10vw,155px);padding:16px 0;border-block:1px solid #2523206b;font-family:var(--font-display);font-style:italic;font-size:clamp(2.3rem,6vw,6rem);line-height:1.1}
+.joy-ribbon span{flex:none;animation:joy-scroll 24s linear infinite}
+@keyframes joy-scroll{to{transform:translateX(-100%)}}
+.joy-sequence{display:grid;grid-template-columns:1fr 1fr .8fr;gap:clamp(14px,3vw,45px);align-items:center;max-width:1250px;margin:auto}
+.joy-sequence-photo{height:clamp(260px,35vw,480px);background-image:linear-gradient(145deg,#b88666,#612c39,#d9cbb5)}
+.joy-sequence-photo:nth-child(2){margin-top:90px;background-image:linear-gradient(145deg,#d9cbb5,#a58967,#6d7566)}
+.joy-sequence-note{font-family:var(--font-display);font-size:clamp(1.8rem,3vw,3.6rem);line-height:1.15}
+.joy-sequence-note em{color:var(--color-wine)}
+.chapter-between{background:var(--color-ivory);padding-top:clamp(110px,13vw,190px);padding-bottom:clamp(120px,15vw,210px)}
+.chapter-between::before{content:"";position:absolute;inset:0 0 auto;height:clamp(65px,8vw,120px);background:var(--color-olive);clip-path:ellipse(85% 100% at 50% 0);pointer-events:none}
+.between-heading{max-width:850px;margin:0 0 clamp(60px,9vw,130px) 5%}
+.between-heading .display{max-width:720px;line-height:.88}
+.between-heading .display em{display:block;padding-left:12%}
+.between-editorial{display:grid;grid-template-columns:1.1fr .2fr .8fr;gap:clamp(18px,3vw,50px);align-items:start;max-width:1300px;margin:auto}
+.between-main{grid-column:1/3;margin:0}
+.between-image{background-image:linear-gradient(145deg,#d6c9bb,#706b66,#39332f);filter:grayscale(1)}
+.between-image-main{height:clamp(450px,60vw,800px)}
+.between-main figcaption{font-size:.72rem;letter-spacing:.08em;margin-top:18px}
+.between-side{grid-column:3;display:flex;flex-direction:column;gap:clamp(25px,5vw,75px);padding-top:clamp(0px,6vw,85px)}
+.between-quote,.between-whisper{font-family:var(--font-display);font-style:italic;font-size:clamp(1.5rem,2.4vw,2.8rem);line-height:1.2}
+.between-image-detail{height:clamp(240px,36vw,480px);background-image:linear-gradient(135deg,#514c48,#c4b6a5,#69645f)}
+.between-whisper{grid-column:1;align-self:center;max-width:310px;margin:0 0 0 8%}
+.between-image-quiet{grid-column:2/4;justify-self:end;width:85%;height:clamp(300px,40vw,540px);background-image:linear-gradient(145deg,#c6bcb1,#78736e,#292824)}
+.between-ending{text-align:center;font-family:var(--font-display);font-style:italic;color:var(--color-wine);font-size:clamp(2.3rem,5vw,5.5rem);margin:clamp(90px,12vw,170px) auto 0}
+.chapter-between .motion-photo::before{background:var(--color-ivory);transition-duration:1.25s}
+@media(max-width:760px){.chapter-joy{padding-top:125px}.chapter-joy .joy-photos{height:112vw;min-height:360px;margin-bottom:45px}.chapter-joy .joy-photo{border-width:5px;width:45%;height:71%}.chapter-joy .joy-photo-1{left:0;top:20%}.chapter-joy .joy-photo-2{left:27%;top:3%;width:48%;height:82%}.chapter-joy .joy-photo-3{right:0;top:28%}.joy-sequence{grid-template-columns:1fr 1fr}.joy-sequence-photo{height:60vw}.joy-sequence-photo:nth-child(2){margin-top:45px}.joy-sequence-note{grid-column:1/-1;text-align:center}.between-heading{margin-left:0}.between-editorial{grid-template-columns:1fr 1fr;gap:24px}.between-main{grid-column:1/-1}.between-image-main{height:110vw}.between-side{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;align-items:center;padding:0}.between-image-detail{height:60vw}.between-whisper{grid-column:1;grid-row:3;margin:0;font-size:1.5rem}.between-image-quiet{grid-column:2;grid-row:3;width:100%;height:65vw}.between-ending{margin-top:90px}}
+@media(prefers-reduced-motion:reduce){.joy-ribbon span{animation:none}.chapter-joy .joy-photo{transition:none}}
+
+/* Keep the chapter title above the scrapbook prints at laptop widths. */
+.together-stage{min-height:clamp(920px,95vw,1280px)}
+.together-back-title{position:relative;inset:auto;z-index:1;margin:clamp(65px,8vw,110px) auto 0;line-height:.82!important;font-size:clamp(6rem,12vw,11rem)!important}
+.together-print,.together-print-two{top:clamp(430px,39vw,550px)}
+@media(max-width:760px){.together-stage{min-height:max(590px,153vw)}.together-back-title{margin-top:65px;font-size:clamp(4.3rem,16vw,7.5rem)!important}.together-print,.together-print-two{top:clamp(300px,68vw,480px)}}
