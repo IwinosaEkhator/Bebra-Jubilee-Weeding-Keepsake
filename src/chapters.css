@@ -682,6 +682,7 @@ footer a {
 .chapter-joy .joy-photo:hover,.chapter-joy .joy-photo.is-selected{transform:translateY(-18px) rotate(0) scale(1.04);z-index:6}
 .joy-ribbon{display:flex;overflow:hidden;white-space:nowrap;margin:0 calc(-1 * var(--page-gutter)) clamp(85px,10vw,155px);padding:16px 0;border-block:1px solid #2523206b;font-family:var(--font-display);font-style:italic;font-size:clamp(2.3rem,6vw,6rem);line-height:1.1}
 .joy-ribbon span{flex:none;animation:joy-scroll 24s linear infinite}
+.joy-ribbon:not(.is-active) span{animation-play-state:paused}
 @keyframes joy-scroll{to{transform:translateX(-100%)}}
 .joy-sequence{display:grid;grid-template-columns:1fr 1fr .8fr;gap:clamp(14px,3vw,45px);align-items:center;max-width:1250px;margin:auto}
 .joy-sequence-photo{height:clamp(260px,35vw,480px);background-image:linear-gradient(145deg,#b88666,#612c39,#d9cbb5)}
@@ -713,3 +714,28 @@ footer a {
 .together-back-title{position:relative;inset:auto;z-index:1;margin:clamp(65px,8vw,110px) auto 0;line-height:.82!important;font-size:clamp(6rem,12vw,11rem)!important}
 .together-print,.together-print-two{top:clamp(430px,39vw,550px)}
 @media(max-width:760px){.together-stage{min-height:max(590px,153vw)}.together-back-title{margin-top:65px;font-size:clamp(4.3rem,16vw,7.5rem)!important}.together-print,.together-print-two{top:clamp(300px,68vw,480px)}}
+
+/* Give each chapter's type its own pace while retaining the shared reveal trigger. */
+.chapter-covenant .display.motion-reveal,
+.chapter-between .display.motion-reveal,
+.final-closing .display.motion-reveal {
+  transform: translateY(44px);
+  transition-duration: 1200ms;
+}
+.chapter-covenant .display.motion-reveal.is-visible,
+.chapter-between .display.motion-reveal.is-visible,
+.final-closing .display.motion-reveal.is-visible { transform: none; }
+.chapter-joy .display.motion-reveal { transform: translateY(50px) rotate(-2deg); }
+.chapter-joy .display.motion-reveal.is-visible { transform: none; }
+.chapter-between .between-quote.motion-reveal,
+.chapter-between .between-whisper.motion-reveal { transform: translateY(16px); transition-duration: 1100ms; }
+.chapter-between .between-quote.motion-reveal.is-visible,
+.chapter-between .between-whisper.motion-reveal.is-visible { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .chapter-covenant .display.motion-reveal,
+  .chapter-between .display.motion-reveal,
+  .final-closing .display.motion-reveal,
+  .chapter-joy .display.motion-reveal,
+  .chapter-between .between-quote.motion-reveal,
+  .chapter-between .between-whisper.motion-reveal { transform: none; transition: none; }
+}

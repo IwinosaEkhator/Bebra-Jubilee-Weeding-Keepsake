@@ -358,3 +358,14 @@ html {
   outline: 2px solid var(--color-sand);
   outline-offset: 5px;
 }
+.optimized-photo { object-fit: cover; object-position: center; }
+.mobile-navigation { display: none; }
+@media (max-width: 560px) {
+  .site-header .desktop-navigation { display: none; }
+  .mobile-navigation { display: block; margin-left: auto; position: relative; }
+  .mobile-menu-toggle { border: 1px solid currentColor; border-radius: 100px; background: var(--color-ivory); color: var(--color-ink); min-width: 72px; min-height: 44px; padding: 8px 15px; text-transform: uppercase; font: 600 .64rem var(--font-body); letter-spacing: .12em; cursor: pointer; }
+  .mobile-navigation nav { display: none; position: absolute; right: 0; top: calc(100% + 12px); width: min(250px, 80vw); padding: 14px; background: var(--color-ivory); color: var(--color-ink); box-shadow: 0 18px 40px #25232030; border: 1px solid #25232033; }
+  .mobile-navigation nav.is-open { display: flex; flex-direction: column; gap: 0; }
+  .mobile-navigation nav a { display: block; padding: 13px 10px; min-height: 44px; }
+  .mobile-navigation nav a + a { border-top: 1px solid #25232022; }
+}

@@ -1,8 +1,11 @@
 import ClientExperience from "./client-experience";
 import LivingGallery from "../src/components/living-gallery";
+import DedicationSection from "../src/components/dedication-section";
+import { ClosingSection, WeddingFooter } from "../src/components/closing-section";
 import { PhotoPrint } from "../src/components/photo-print";
 import { ChapterHeading } from "../src/components/chapter-heading";
 import { AnimatedPhotograph } from "../src/components/animated-photograph";
+import { SiteNavigation } from "../src/components/site-navigation";
 import { storyChapters } from "../src/wedding-content";
 
 export default function Page() {
@@ -43,16 +46,12 @@ export default function Page() {
         <a
           className="brand"
           href="#home"
-          aria-label="Kosehunti and Bebra, home"
+          aria-label="Bebra and Jubilee, home"
         >
           <img src="/kb-monogram.png" alt="KB monogram" />
           <span>Bebra & Jubilee</span>
         </a>
-        <nav aria-label="Main navigation">
-          <a href="#story">Our story</a>
-          <a href="#gallery">Gallery</a>
-          <a href="#with-love">With love</a>
-        </nav>
+        <SiteNavigation />
         <span className="header-note">A BEAUTIFUL BECOMING</span>
       </header>
 
@@ -118,16 +117,8 @@ export default function Page() {
             className="photo-composition photo-stack"
             aria-label="Placeholders for portraits of the couple"
           >
-            <div
-              className="composition-image photo-frame photo-printed composition-left"
-              data-photo="storyOne"
-              data-placeholder="Portrait / 01"
-            ></div>
-            <div
-              className="composition-image photo-frame photo-printed composition-right"
-              data-photo="storyTwo"
-              data-placeholder="Portrait / 02"
-            ></div>
+            <PhotoPrint className="composition-image photo-frame photo-printed composition-left" photo="storyOne" placeholder="Portrait / 01" />
+            <PhotoPrint className="composition-image photo-frame photo-printed composition-right" photo="storyTwo" placeholder="Portrait / 02" />
             <span className="composition-caption">
               BEBRA & JUBILEE · A LOVE STORY
             </span>
@@ -255,75 +246,11 @@ export default function Page() {
 
         <LivingGallery />
 
-        <section
-          className="chapter chapter-letter section-pad"
-          id="with-love"
-          aria-labelledby="letter-title"
-        >
-          <div className="chapter-meta">
-            <span>With love</span>
-            <span>A personal gift</span>
-          </div>
-          <div className="letter-paper motion-photo">
-            <p className="eyebrow motion-reveal">
-              A little something from my heart
-            </p>
-            <h2 className="display motion-reveal" id="letter-title">
-              Dear Bebra <em>& Jubilee,</em>
-            </h2>
-            <p className="chapter-description motion-reveal">
-              A personal letter will be placed here, written especially for you
-              both.
-            </p>
-            <span className="letter-signoff motion-reveal">
-              Made with love.
-            </span>
-          </div>
-        </section>
-
-        <section
-          className="chapter chapter-closing"
-          id="dedication"
-          aria-labelledby="closing-title"
-        >
-          <div
-            className="closing-photo photo-frame motion-photo"
-            data-photo="closing"
-            data-placeholder="A final portrait"
-            role="img"
-            aria-label="Placeholder for final portrait"
-          ></div>
-          <div className="closing-copy">
-            <p className="eyebrow motion-reveal">
-              Bebra & Jubilee · 28 November 2026
-            </p>
-            <h2 className="display motion-reveal" id="closing-title">
-              And so, <em>forever begins.</em>
-            </h2>
-            <p className="closing-verse motion-reveal">
-              “What God has joined together, let not man separate.”{" "}
-              <span>Mark 10:9</span>
-            </p>
-            <img
-              className="closing-logo"
-              src="/kb-monogram.png"
-              alt="KB monogram"
-            />
-          </div>
-          <span className="closing-placeholder" aria-hidden="true">
-            Final portrait to come
-          </span>
-        </section>
+        <DedicationSection />
+        <ClosingSection />
       </main>
 
-      <footer>
-        <span className="footer-identity">
-          <img src="/kb-monogram.png" alt="" />
-          Bebra & Jubilee
-        </span>
-        <p>A Beautiful Becoming · Made with love.</p>
-        <a href="#home">Back to top ↑</a>
-      </footer>
+      <WeddingFooter />
 
       <ClientExperience />
     </>

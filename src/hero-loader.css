@@ -417,3 +417,10 @@ body.is-loading {
 html {
   scroll-behavior: auto;
 }
+@media (max-width: 360px) {
+  .hero-card { top: 34%; height: min(38vh, 245px); }
+  .hero-copy { margin-top: clamp(180px, 33vh, 220px); }
+  .hero h1 { font-size: clamp(3.35rem, 15vw, 3.8rem); }
+  .scroll-cue { left: 20px; bottom: 62px; }
+  .hero-index { right: 20px; bottom: 25px; }
+}

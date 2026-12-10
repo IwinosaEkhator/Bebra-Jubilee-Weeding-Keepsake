@@ -6,6 +6,7 @@ import "../src/brand.css";
 import "../src/hero-loader.css";
 import "../src/chapters.css";
 import "../src/gallery.css";
+import "../src/dedication.css";
 import "lenis/dist/lenis.css";
 
 export const metadata: Metadata = {
