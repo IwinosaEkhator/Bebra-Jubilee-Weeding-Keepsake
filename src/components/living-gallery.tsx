@@ -37,6 +37,20 @@ function HorizontalGallery() {
       const distance = rail.scrollWidth - rail.clientWidth;
       setProgress(distance > 0 ? rail.scrollLeft / distance : 1);
     };
+    let drag: { x: number; scroll: number; moved: boolean } | null = null;
+    let suppressClick = false;
+    const pointerDown = (event: PointerEvent) => {
+      if (!desktop.matches || event.button !== 0) return;
+      drag = { x: event.clientX, scroll: window.scrollY, moved: false };
+    };
+    const pointerMove = (event: PointerEvent) => {
+      if (!drag) return;
+      const distance = event.clientX - drag.x;
+      if (Math.abs(distance) > 7) drag.moved = true;
+      if (drag.moved) window.scrollTo(0, drag.scroll - distance);
+    };
+    const pointerUp = () => { suppressClick = !!drag?.moved; drag = null; };
+    const clickCapture = (event: MouseEvent) => { if (suppressClick) { event.preventDefault(); event.stopPropagation(); suppressClick = false; } };
     const setup = () => {
       let tween: gsap.core.Tween | undefined;
       if (desktop.matches) {
@@ -53,7 +67,11 @@ function HorizontalGallery() {
     desktop.addEventListener("change", resize);
     window.addEventListener("resize", resize);
     rail.addEventListener("scroll", updateMobile, { passive: true });
-    return () => { desktop.removeEventListener("change", resize); window.removeEventListener("resize", resize); rail.removeEventListener("scroll", updateMobile); dispose(); };
+    viewport.addEventListener("pointerdown", pointerDown);
+    window.addEventListener("pointermove", pointerMove);
+    window.addEventListener("pointerup", pointerUp);
+    viewport.addEventListener("click", clickCapture, true);
+    return () => { desktop.removeEventListener("change", resize); window.removeEventListener("resize", resize); rail.removeEventListener("scroll", updateMobile); viewport.removeEventListener("pointerdown", pointerDown); window.removeEventListener("pointermove", pointerMove); window.removeEventListener("pointerup", pointerUp); viewport.removeEventListener("click", clickCapture, true); dispose(); };
   }, []);
   const move = (direction: number) => {
     const rail = track.current;
