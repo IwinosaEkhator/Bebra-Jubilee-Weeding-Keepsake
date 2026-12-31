@@ -5,7 +5,7 @@ import { ClosingSection, WeddingFooter } from "../src/components/closing-section
 import { PhotoPrint } from "../src/components/photo-print";
 import { ChapterHeading } from "../src/components/chapter-heading";
 import { AnimatedPhotograph } from "../src/components/animated-photograph";
-import { SiteNavigation } from "../src/components/site-navigation";
+import { ChapterNavigator, SiteNavigation } from "../src/components/site-navigation";
 import { storyChapters } from "../src/wedding-content";
 
 export default function Page() {
@@ -56,6 +56,7 @@ export default function Page() {
       </header>
 
       <main>
+        <ChapterNavigator />
         <section className="hero" id="home" aria-labelledby="hero-title">
           <div
             className="hero-art photo-stack"
@@ -260,7 +261,7 @@ export default function Page() {
           <p className="between-ending motion-reveal">{storyChapters.between.ending}</p>
         </section>
 
-        <section className="people-section section-pad" aria-labelledby="people-title">
+        <section className="people-section section-pad" id="the-people" aria-labelledby="people-title">
           <div className="people-heading"><p className="eyebrow">The people beside them</p><h2 className="display" id="people-title">The joy was <em>shared.</em></h2><p>Family, friends, and little ones were part of the day.</p></div>
           <div className="people-photos">
             <figure><AnimatedPhotograph className="people-photo" photo="peopleOne" placeholder="The little ones" label="Children with the wedding party" /><figcaption>The little ones</figcaption></figure>

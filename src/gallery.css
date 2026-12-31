@@ -62,3 +62,51 @@
   .archive-viewer-caption{margin-bottom:8px}
   .archive-thumbnails{height:68px;justify-content:flex-start}
 }
+
+/* Phase 13: a gallery that remains cinematic without an overly long pin. */
+.archive-track{position:relative}
+.archive-track-heading>a{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--color-ivory);text-decoration:none;text-transform:none;letter-spacing:.035em}
+.archive-track-heading>a:hover{text-decoration:underline;text-underline-offset:4px}
+.archive-track-footer .archive-position{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--color-sand)}
+.archive-controls button:disabled{opacity:.38;cursor:default}
+.archive-controls button:disabled:hover{background:transparent;color:inherit}
+.archive-view-all{display:flex;align-items:center;gap:8px;min-height:44px;background:transparent;border:0;color:var(--color-ivory);font:600 .75rem var(--font-body);cursor:pointer;padding:4px 0}
+.archive-view-all:hover{text-decoration:underline;text-underline-offset:4px}
+.archive-track-heading>a:focus-visible,.archive-view-all:focus-visible{outline:2px solid var(--color-sand);outline-offset:4px}
+.archive-track-footer{display:grid;grid-template-columns:auto minmax(60px,1fr) auto auto;gap:12px 24px}
+.archive-track-footer .archive-progress{width:100%;max-width:320px}
+.archive-viewer{padding-top:max(14px,env(safe-area-inset-top));padding-bottom:max(14px,env(safe-area-inset-bottom))}
+.archive-viewer-loading{text-align:center;padding:18px;line-height:1.6}
+.archive-viewer-image{min-height:0}
+.archive-viewer-stage>button{transition:background .2s,color .2s}
+.archive-viewer-stage>button:hover,.archive-viewer-top button:hover{background:var(--color-ivory);color:var(--color-ink)}
+@media(min-width:861px) and (min-height:680px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+  .archive-track-window{overflow:clip;overflow-clip-margin:12px}
+  .archive-horizontal{overflow:clip;min-height:0;padding-block:clamp(22px,4vh,70px)}
+  .archive-track-heading{margin-bottom:clamp(12px,3vh,45px)}
+  .archive-track{padding-block:15px 28px}
+  .archive-photo-art,.archive-photo:nth-child(n) .archive-photo-art{max-height:45svh}
+}
+@media(max-width:860px),(max-height:679px),(hover:none),(pointer:coarse),(prefers-reduced-motion:reduce){
+  .archive-horizontal{height:auto;min-height:0;padding-block:75px 65px}
+  .archive-track-window{overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:var(--color-sand) transparent;overscroll-behavior-inline:contain;cursor:auto}
+  .archive-track{width:max-content;padding:12px 0 36px;will-change:auto}
+  .archive-photo,.archive-photo:nth-child(n){margin-top:0;scroll-snap-align:center}
+  .archive-track-footer{margin-top:20px}
+}
+@media(max-width:560px){
+  .archive-track-heading{margin-bottom:12px;gap:10px}
+  .archive-track-heading>a{font-size:.65rem}
+  .archive-track-footer{grid-template-columns:auto 1fr auto;gap:12px}
+  .archive-track-footer .archive-position{grid-column:1;grid-row:1}
+  .archive-track-footer .archive-progress{grid-column:2;grid-row:1;width:100%}
+  .archive-track-footer .archive-controls{grid-column:3;grid-row:1;margin:0}
+  .archive-view-all{grid-column:1/-1;justify-content:center;border-top:1px solid #f4f0e72a}
+  .archive-viewer-stage{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) auto;padding-block:8px;gap:8px}
+  .archive-viewer-image{grid-column:1/-1;grid-row:1;width:100%;height:100%;max-height:none;min-height:0}
+  .archive-viewer-stage>button,.archive-viewer-stage>button:last-child{position:static;grid-row:2;justify-self:start;width:44px;height:44px}
+  .archive-viewer-stage>button:last-child{grid-column:2;justify-self:end}
+  .archive-viewer-caption em{font-size:clamp(1.5rem,7vw,2.5rem)}
+}
+@media(prefers-reduced-motion:reduce){.viewer-photo,.archive-viewer-stage>button{transition:none}}
+@media(max-width:860px),(max-height:679px),(hover:none),(pointer:coarse),(prefers-reduced-motion:reduce){.archive-track-window{cursor:auto}}

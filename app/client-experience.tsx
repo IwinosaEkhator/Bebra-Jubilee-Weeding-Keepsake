@@ -16,6 +16,11 @@ export default function ClientExperience() {
     const { signal } = abort;
     const loader = document.querySelector<HTMLElement>("#loader")!;
     const initialHash = window.location.hash;
+    const hashTarget = (hash: string) => {
+      if (!hash || hash === "#") return null;
+      try { return document.getElementById(decodeURIComponent(hash.slice(1))); }
+      catch { return null; }
+    };
     const bar = document.querySelector<HTMLElement>("#loader-bar")!;
     const count = document.querySelector<HTMLElement>("#loader-count")!;
     const pageSurfaces = document.querySelectorAll<HTMLElement>("header, main, footer");
@@ -53,7 +58,7 @@ export default function ClientExperience() {
       ScrollTrigger.refresh();
       // Pinning the gallery changes document offsets after the browser's initial hash jump.
       if (initialHash) requestAnimationFrame(() => {
-        const target = document.getElementById(decodeURIComponent(initialHash.slice(1)));
+        const target = hashTarget(initialHash);
         if (!target) return;
         const top = window.scrollY + target.getBoundingClientRect().top;
         if (lenis) lenis.scrollTo(top, { immediate: true });
@@ -169,7 +174,7 @@ export default function ClientExperience() {
     // All chapter prints use the same canonical viewer, including prints outside
     // the horizontal archive. Use a single, truthful keyboard/click interaction.
     document.querySelectorAll<HTMLElement>(
-      ".intro .photo-stack .photo-printed[data-photo], .chapter [data-photo], .people-section [data-photo]",
+      ".hero .photo-stack .photo-printed[data-photo], .intro .photo-stack .photo-printed[data-photo], .chapter [data-photo], .people-section [data-photo]",
     ).forEach((frame) => {
       const key = frame.dataset.photo;
       if (!key) return;
@@ -217,7 +222,7 @@ export default function ClientExperience() {
           const target =
             event.target instanceof Element
               ? event.target.closest(
-                  ".gallery-card, .photo-stack .photo-printed, .chapter [data-photo][role=button], .people-section [data-photo][role=button]",
+                  ".gallery-card, .photo-stack .photo-printed[role=button], .chapter [data-photo][role=button], .people-section [data-photo][role=button]",
                 )
               : null;
           if (cursor) {
@@ -237,23 +242,18 @@ export default function ClientExperience() {
       );
     }
 
-    document
-      .querySelectorAll<HTMLAnchorElement>('a[href^="#"]')
-      .forEach((anchor) => {
-        anchor.addEventListener(
-          "click",
-          (event) => {
-            const target = document.querySelector<HTMLElement>(
-              anchor.getAttribute("href")!,
-            );
-            if (!target || !lenis) return;
-            event.preventDefault();
-            history.replaceState(null, "", anchor.getAttribute("href"));
-            lenis.scrollTo(target);
-          },
-          { signal },
-        );
-      });
+    // Delegate so the chapter menu and later-rendered internal links share the
+    // same behavior. Keep native modified clicks and reduced-motion navigation.
+    document.addEventListener("click", (event) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const anchor = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href^="#"]') : null;
+      const hash = anchor?.getAttribute("href");
+      const target = hash ? hashTarget(hash) : null;
+      if (!target || !hash || !lenis) return;
+      event.preventDefault();
+      history.replaceState(null, "", hash);
+      lenis.scrollTo(target);
+    }, { signal });
     ScrollTrigger.refresh();
 
     return () => {
