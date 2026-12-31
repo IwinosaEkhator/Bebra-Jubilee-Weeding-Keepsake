@@ -137,12 +137,15 @@ function AnimatedEnvelope() {
   return <div ref={experience} className={`envelope-experience ${open ? "is-open" : ""}`}>
     <div className="envelope-stage" ref={envelope}>
       <div className="envelope-back" aria-hidden="true" />
-      <div className="envelope-letter-preview" id="dedication-letter" aria-hidden={!open}>
-        <div className="envelope-letter-content" ref={letterContent}>
-          <p className="eyebrow">A little something from my heart</p>
-          <h3 ref={letterHeading} tabIndex={-1}>{letter.salutation}</h3>
-          {letter.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
-          <p className="dedication-signature">{letter.signature}</p>
+      {/* Keep the sheet behind the pocket and clip its travel at the base. */}
+      <div className="envelope-paper-channel">
+        <div className="envelope-letter-preview" id="dedication-letter" aria-hidden={!open}>
+          <div className="envelope-letter-content" ref={letterContent}>
+            <p className="eyebrow">A little something from my heart</p>
+            <h3 ref={letterHeading} tabIndex={-1}>{letter.salutation}</h3>
+            {letter.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+            <p className="dedication-signature">{letter.signature}</p>
+          </div>
         </div>
       </div>
       <div className="envelope-flap" ref={flap} aria-hidden="true" />
