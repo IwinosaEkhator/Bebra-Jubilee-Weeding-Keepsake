@@ -110,3 +110,14 @@
 }
 @media(prefers-reduced-motion:reduce){.viewer-photo,.archive-viewer-stage>button{transition:none}}
 @media(max-width:860px),(max-height:679px),(hover:none),(pointer:coarse),(prefers-reduced-motion:reduce){.archive-track-window{cursor:auto}}
+
+/* Keep a photograph visible throughout the viewer's loading handoff. A tiny
+   genuine preview covers the first request; later requests retain the last
+   decoded full-size image. Never fade to an empty photograph frame. */
+.archive-viewer-picture{position:absolute;inset:0;overflow:hidden}
+.archive-viewer-preview{position:absolute;inset:0;background-position:center;background-size:contain;background-repeat:no-repeat;filter:blur(6px);opacity:.85;pointer-events:none}
+.archive-viewer-picture .viewer-photo{z-index:1;transition:none;opacity:0}
+.archive-viewer-picture .viewer-photo.is-loaded{opacity:1}
+.archive-viewer-status{position:absolute;z-index:3;bottom:12px;left:50%;transform:translateX(-50%);max-width:calc(100% - 24px);padding:9px 14px;background:#171613e8;color:var(--color-ivory);border:1px solid #f4f0e744;text-align:center;font:500 .7rem/1.5 var(--font-body);letter-spacing:.045em;pointer-events:none}
+.archive-image-preloads{position:absolute;left:0;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}
+.archive-image-preloads>span{position:relative;display:block;width:1px;height:1px}

@@ -1,0 +1,754 @@
+diff --git a/app/client-experience.tsx b/app/client-experience.tsx
+index 47dc1b3..57c297c 100644
+--- a/app/client-experience.tsx
++++ b/app/client-experience.tsx
+@@ -5,6 +5,7 @@ import gsap from "gsap";
+ import { ScrollTrigger } from "gsap/ScrollTrigger";
+ import Lenis from "lenis";
+ import { getViewerIndex, viewerGallery } from "../src/wedding-content";
++import { isImmediateChapterJump } from "../src/interaction-state";
+ 
+ export default function ClientExperience() {
+   useEffect(() => {
+@@ -235,11 +236,10 @@ export default function ClientExperience() {
+         },
+         { passive: true, signal },
+       );
+-      document.addEventListener(
+-        "pointerleave",
+-        () => cursor?.classList.remove("is-active"),
+-        { signal },
+-      );
++      const hideCursor = () => cursor?.classList.remove("is-active");
++      document.addEventListener("pointerleave", hideCursor, { signal });
++      window.addEventListener("scroll", hideCursor, { signal, passive: true });
++      window.addEventListener("archive:open", hideCursor, { signal });
+     }
+ 
+     // Delegate so the chapter menu and later-rendered internal links share the
+@@ -249,10 +249,24 @@ export default function ClientExperience() {
+       const anchor = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href^="#"]') : null;
+       const hash = anchor?.getAttribute("href");
+       const target = hash ? hashTarget(hash) : null;
+-      if (!target || !hash || !lenis) return;
++      if (!target || !hash) return;
++      const top = Math.max(0, window.scrollY + target.getBoundingClientRect().top);
++      const distance = Math.abs(top - window.scrollY);
++      // Explicit long-distance navigation should arrive at its destination,
++      // not force the visitor through the pinned archive and every intermediate
++      // photograph. Ordinary short scrolling keeps its smooth cinematic feel.
++      const immediate = isImmediateChapterJump(hash, distance, window.innerHeight, reducedMotion);
++      if (!lenis && !immediate) return; // native touch scrolling for short jumps
+       event.preventDefault();
+       history.replaceState(null, "", hash);
+-      lenis.scrollTo(target);
++      if (lenis) lenis.scrollTo(top, { immediate });
++      else window.scrollTo({ top, behavior: "instant" });
++      if (immediate) {
++        ScrollTrigger.update();
++        // Settle numeric scrub animations at the new position, so an explicit
++        // jump never leaves a stale transformed rail momentarily in view.
++        ScrollTrigger.getAll().forEach((trigger) => trigger.getTween()?.progress(1));
++      }
+     }, { signal });
+     ScrollTrigger.refresh();
+ 
+diff --git a/src/components/animated-photograph.tsx b/src/components/animated-photograph.tsx
+index 0dd4c5c..4c2700b 100644
+--- a/src/components/animated-photograph.tsx
++++ b/src/components/animated-photograph.tsx
+@@ -1,4 +1,5 @@
+ import Image from "next/image";
++import { photoPlaceholder } from "../photo-previews";
+ import { photos } from "../wedding-content";
+ 
+ type Props = { className: string; photo: string; placeholder: string; label: string; speed?: number };
+@@ -6,6 +7,6 @@ type Props = { className: string; photo: string; placeholder: string; label: str
+ export function AnimatedPhotograph({ className, photo, placeholder, label, speed = 0 }: Props) {
+   const src = photos[photo];
+   return <div className={`photo-frame photo-printed motion-photo animated-photograph ${className} ${src ? "has-photo" : ""}`} data-photo={photo} data-placeholder={placeholder} data-parallax={speed} role="img" aria-label={label}>
+-    {src && <Image src={src} alt="" fill sizes="(max-width: 760px) 90vw, 50vw" quality={80} className="optimized-photo" />}
++    {src && <Image {...photoPlaceholder(src)} src={src} alt="" fill sizes="(max-width: 760px) 90vw, 50vw" quality={80} className="optimized-photo" />}
+   </div>;
+ }
+diff --git a/src/components/closing-section.tsx b/src/components/closing-section.tsx
+index 8923c61..fd0ef10 100644
+--- a/src/components/closing-section.tsx
++++ b/src/components/closing-section.tsx
+@@ -1,8 +1,9 @@
+ import Image from "next/image";
++import { photoPlaceholder } from "../photo-previews";
+ import { photos } from "../wedding-content";
+ 
+ function ClosingPortrait() {
+-  return <div className={`final-portrait photo-frame motion-photo ${photos.closing ? "has-photo" : ""}`} data-photo="closing" data-placeholder="A final portrait of Bebra and Jubilee" role="img" aria-label={photos.closing ? "Final portrait of Bebra and Jubilee" : "Placeholder for the final portrait"}>{photos.closing && <Image src={photos.closing} alt="" fill sizes="(max-width: 760px) 100vw, 1050px" quality={85} className="optimized-photo" />}</div>;
++  return <div className={`final-portrait photo-frame motion-photo ${photos.closing ? "has-photo" : ""}`} data-photo="closing" data-placeholder="A final portrait of Bebra and Jubilee" role="img" aria-label={photos.closing ? "Final portrait of Bebra and Jubilee" : "Placeholder for the final portrait"}>{photos.closing && <Image {...photoPlaceholder(photos.closing)} src={photos.closing} alt="" fill sizes="(max-width: 760px) 100vw, 1050px" quality={85} className="optimized-photo" />}</div>;
+ }
+ 
+ function ScriptureReveal() {
+diff --git a/src/components/dedication-section.tsx b/src/components/dedication-section.tsx
+index 92281cc..39c14e5 100644
+--- a/src/components/dedication-section.tsx
++++ b/src/components/dedication-section.tsx
+@@ -1,7 +1,9 @@
+ "use client";
+ 
+-import { useEffect, useRef, useState } from "react";
++import { useEffect, useLayoutEffect, useRef, useState } from "react";
+ import gsap from "gsap";
++import { ScrollTrigger } from "gsap/ScrollTrigger";
++import { anchoredScrollTop } from "../interaction-state";
+ 
+ const letter = {
+   salutation: "Dear Bebra & Jubilee,",
+@@ -15,11 +17,31 @@ const letter = {
+ 
+ function AnimatedEnvelope() {
+   const [open, setOpen] = useState(false);
++  const experience = useRef<HTMLDivElement>(null);
++  const letterContent = useRef<HTMLDivElement>(null);
++  const letterHeading = useRef<HTMLHeadingElement>(null);
++  const toggle = useRef<HTMLButtonElement>(null);
++  const pending = useRef<{ closing: boolean; anchor: number; keyboard: boolean } | null>(null);
+   const envelope = useRef<HTMLDivElement>(null);
+   const flap = useRef<HTMLDivElement>(null);
+   const seal = useRef<HTMLSpanElement>(null);
+   const animation = useRef<gsap.core.Timeline | null>(null);
++  useLayoutEffect(() => {
++    const content = letterContent.current;
++    const container = experience.current;
++    if (!content || !container) return;
++    const measure = () => {
++      // The content itself is never height-constrained; the outer paper is.
++      const height = Math.ceil(Math.max(content.scrollHeight, content.getBoundingClientRect().height)) + 2;
++      container.style.setProperty("--letter-height", `${height}px`);
++    };
++    measure();
++    const observer = new ResizeObserver(measure);
++    observer.observe(content);
++    return () => observer.disconnect();
++  }, []);
+   useEffect(() => {
++    gsap.registerPlugin(ScrollTrigger);
+     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+     if (reduce) return;
+     const timeline = gsap.timeline({ paused: true });
+@@ -33,13 +55,92 @@ function AnimatedEnvelope() {
+     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+     if (open) animation.current?.play(); else animation.current?.reverse();
+   }, [open]);
+-  return <div className={`envelope-experience ${open ? "is-open" : ""}`}>
++  // Keep the visual anchor stable while the paper collapses. The opening
++  // naturally replaces the envelope with the top of the letter at the same
++  // document position. Do not pull visitors to the bottom of the expanded page.
++  useLayoutEffect(() => {
++    const action = pending.current;
++    if (!action) return;
++    pending.current = null;
++    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
++    let frame = 0;
++    let interrupted = false;
++    let finished = false;
++    const html = document.documentElement;
++    const start = performance.now();
++    const scrollTo = (top: number, smooth = false) => window.dispatchEvent(new CustomEvent("archive:scroll", {
++      detail: { top: Math.max(0, top), smooth },
++    }));
++    html.classList.add("envelope-transitioning");
++    const interrupt = () => { interrupted = true; };
++    const scrollKey = (event: KeyboardEvent) => {
++      if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(event.key)) interrupt();
++    };
++    window.addEventListener("wheel", interrupt, { passive: true });
++    window.addEventListener("touchstart", interrupt, { passive: true });
++    window.addEventListener("keydown", scrollKey);
++    const clean = () => {
++      cancelAnimationFrame(frame);
++      html.classList.remove("envelope-transitioning");
++      window.removeEventListener("wheel", interrupt);
++      window.removeEventListener("touchstart", interrupt);
++      window.removeEventListener("keydown", scrollKey);
++    };
++    const anchorToggle = () => {
++      if (!action.closing || interrupted || !toggle.current) return;
++      const current = toggle.current.getBoundingClientRect().top;
++      const delta = current - action.anchor;
++      if (Math.abs(delta) > .5) scrollTo(anchoredScrollTop(window.scrollY, current, action.anchor));
++    };
++    const finish = () => {
++      if (finished) return;
++      finished = true;
++      anchorToggle();
++      const beforeRefresh = window.scrollY;
++      ScrollTrigger.refresh();
++      if (!interrupted) {
++        if (action.closing) anchorToggle();
++        else if (Math.abs(window.scrollY - beforeRefresh) > 1) scrollTo(beforeRefresh);
++        // Focus the paper for keyboard users; for pointer users do not move
++        // focus if they have deliberately scrolled away during the animation.
++        if (action.closing) toggle.current?.focus({ preventScroll: true });
++        else {
++          const heading = letterHeading.current;
++          heading?.focus({ preventScroll: true });
++          if (action.keyboard && heading) {
++            const top = heading.getBoundingClientRect().top;
++            if (top < 20 || top > window.innerHeight - 80) scrollTo(window.scrollY + top - 36, !reduced);
++          }
++        }
++      }
++      clean();
++    };
++    const update = (now: number) => {
++      anchorToggle();
++      if (now - start >= 1500) finish();
++      else frame = requestAnimationFrame(update);
++    };
++    if (reduced) finish();
++    else frame = requestAnimationFrame(update);
++    return clean;
++  }, [open]);
++
++  const changeEnvelope = (keyboard: boolean) => {
++    const button = toggle.current;
++    if (!button) return;
++    pending.current = { closing: open, anchor: button.getBoundingClientRect().top, keyboard };
++    // Cancel any residual smooth-wheel momentum before changing document height.
++    window.dispatchEvent(new CustomEvent("archive:scroll", { detail: { top: window.scrollY, smooth: false } }));
++    setOpen((value) => !value);
++  };
++
++  return <div ref={experience} className={`envelope-experience ${open ? "is-open" : ""}`}>
+     <div className="envelope-stage" ref={envelope}>
+       <div className="envelope-back" aria-hidden="true" />
+       <div className="envelope-letter-preview" id="dedication-letter" aria-hidden={!open}>
+-        <div className="envelope-letter-content">
++        <div className="envelope-letter-content" ref={letterContent}>
+           <p className="eyebrow">A little something from my heart</p>
+-          <h3>{letter.salutation}</h3>
++          <h3 ref={letterHeading} tabIndex={-1}>{letter.salutation}</h3>
+           {letter.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+           <p className="dedication-signature">{letter.signature}</p>
+         </div>
+@@ -48,7 +149,7 @@ function AnimatedEnvelope() {
+       <div className="envelope-front" aria-hidden="true"><span>MADE WITH LOVE</span></div>
+       <span className="envelope-seal" ref={seal} aria-hidden="true"><img src="/kb-monogram.png" alt="" /></span>
+     </div>
+-    <button className="envelope-toggle" type="button" aria-expanded={open} aria-controls="dedication-letter" onClick={() => setOpen(!open)}>{open ? "Close the letter" : "Open with love"}<span aria-hidden="true">{open ? "↑" : "↗"}</span></button>
++    <button ref={toggle} className="envelope-toggle" type="button" aria-expanded={open} aria-controls="dedication-letter" onClick={(event) => changeEnvelope(event.detail === 0)}>{open ? "Close the letter" : "Open with love"}<span aria-hidden="true">{open ? "↑" : "↗"}</span></button>
+   </div>;
+ }
+ 
+diff --git a/src/components/living-gallery.tsx b/src/components/living-gallery.tsx
+index d135fba..2903530 100644
+--- a/src/components/living-gallery.tsx
++++ b/src/components/living-gallery.tsx
+@@ -1,10 +1,12 @@
+ "use client";
+ 
+-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
++import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+ import { createPortal } from "react-dom";
+ import gsap from "gsap";
+ import { ScrollTrigger } from "gsap/ScrollTrigger";
+ import Image from "next/image";
++import { getPhotoPreview, photoPlaceholder } from "../photo-previews";
++import { canCommitViewerLoad, getRailPosition, getViewerLayers } from "../interaction-state";
+ import { gallery, viewerGallery, getViewerIndex, type GalleryItem } from "../wedding-content";
+ 
+ type Archive = { items: GalleryItem[]; viewerItems: GalleryItem[]; open: (index: number, source?: HTMLElement) => void };
+@@ -12,10 +14,11 @@ const GalleryContext = createContext<Archive | null>(null);
+ function useArchive() { const value = useContext(GalleryContext); if (!value) throw new Error("GalleryProvider required"); return value; }
+ const number = (index: number) => String(index + 1).padStart(2, "0");
+ 
+-function GalleryPhoto({ item, index, className = "" }: { item: GalleryItem; index: number; className?: string }) {
++function GalleryPhoto({ item, index, warm, className = "" }: { item: GalleryItem; index: number; warm: boolean; className?: string }) {
+   const { open } = useArchive();
++  const preview = getPhotoPreview(item.src);
+   return <button type="button" className={`archive-photo archive-photo-${index + 1} ${className}`} onClick={(event) => open(index, event.currentTarget.querySelector<HTMLElement>(".archive-photo-art") ?? event.currentTarget)} aria-label={`Open ${item.label} photograph`}>
+-    <span className={`archive-photo-art photo-frame ${item.src ? "has-photo" : ""}`} data-placeholder={item.label} aria-hidden="true">{item.src && <Image src={item.src} alt="" fill sizes="(max-width: 860px) 72vw, 38vw" quality={80} className="optimized-photo" />}</span>
++    <span className={`archive-photo-art photo-frame ${item.src ? "has-photo" : ""}`} data-placeholder={item.label} aria-hidden="true" style={preview ? { backgroundImage: `url("${preview}")` } : undefined}>{item.src && <Image src={item.src} alt="" fill loading={warm ? "eager" : "lazy"} sizes="(max-width: 860px) 72vw, 38vw" quality={80} className="optimized-photo" />}</span>
+     <span className="archive-photo-caption">{number(index)} / {item.label}</span>
+     {index === 0 || index === 3 ? <span className="archive-photo-note">28 November 2026</span> : null}
+   </button>;
+@@ -32,24 +35,30 @@ function HorizontalGallery() {
+   const pin = useRef<ScrollTrigger | null>(null);
+   const [progress, setProgress] = useState(0);
+   const [current, setCurrent] = useState(0);
++  const [nearRail, setNearRail] = useState(false);
++  const renderedLeft = useRef(0);
++  const renderedIndex = useRef(0);
++  const metrics = useRef<{ travel: number; stops: number[] }>({ travel: 0, stops: [] });
++  const lastCommand = useRef<{ left: number; until: number } | null>(null);
+   const getTrackWindow = () => region.current?.querySelector<HTMLElement>(".archive-track-window");
+   const getTravel = () => Math.max(0, (track.current?.scrollWidth ?? 0) - (getTrackWindow()?.clientWidth ?? 0));
+-  const getStops = () => {
++  const measure = () => {
+     const rail = track.current;
+     const windowElement = getTrackWindow();
+-    if (!rail || !windowElement) return [];
+     const travel = getTravel();
+-    return [...rail.querySelectorAll<HTMLElement>(".archive-photo")].map((card) =>
+-      Math.max(0, Math.min(travel, card.offsetLeft + card.offsetWidth / 2 - windowElement.clientWidth / 2)));
++    const stops = rail && windowElement ? [...rail.querySelectorAll<HTMLElement>(".archive-photo")].map((card) =>
++      Math.max(0, Math.min(travel, card.offsetLeft + card.offsetWidth / 2 - windowElement.clientWidth / 2))) : [];
++    metrics.current = { travel, stops };
++    return metrics.current;
+   };
++  const getStops = () => metrics.current.stops.length ? metrics.current.stops : measure().stops;
+   const readPosition = (left: number) => {
+-    const travel = getTravel();
+-    const next = travel ? Math.max(0, Math.min(1, left / travel)) : 0;
+-    setProgress((value) => Math.round(value * 100) === Math.round(next * 100) ? value : next);
+     const stops = getStops();
+-    const nearest = next >= .999 ? items.length - 1 : next <= .001 ? 0 : stops.reduce((best, stop, index) =>
+-      Math.abs(stop - left) < Math.abs(stops[best] - left) ? index : best, 0);
+-    setCurrent(nearest);
++    const position = getRailPosition(left, metrics.current.travel, stops);
++    renderedLeft.current = position.renderedLeft;
++    setProgress((value) => Math.round(value * 100) === Math.round(position.progress * 100) ? value : position.progress);
++    renderedIndex.current = position.current;
++    setCurrent(position.current);
+   };
+   const goTo = (left: number, smooth = true) => {
+     const travel = getTravel();
+@@ -60,6 +69,7 @@ function HorizontalGallery() {
+       window.dispatchEvent(new CustomEvent("archive:scroll", {
+         detail: { top: trigger.start + (trigger.end - trigger.start) * target / travel, smooth: motion },
+       }));
++      if (!motion) trigger.getTween()?.progress(1);
+     } else {
+       getTrackWindow()?.scrollTo({ left: target, behavior: motion ? "smooth" : "instant" });
+     }
+@@ -71,6 +81,17 @@ function HorizontalGallery() {
+     const trackWindow = getTrackWindow();
+     if (!viewport || !rail || !trackWindow) return;
+     const desktop = matchMedia("(min-width: 861px) and (min-height: 680px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)");
++    measure();
++    // Warm a small window of rail images only as the archive approaches.
++    const observer: IntersectionObserver | null = "IntersectionObserver" in window ? new IntersectionObserver(([entry]) => {
++      if (entry.isIntersecting) { setNearRail(true); observer?.disconnect(); }
++    }, { rootMargin: "650px" }) : null;
++    if (observer) observer.observe(viewport);
++    else setNearRail(true);
++    const syncRendered = () => readPosition(-parseFloat(String(gsap.getProperty(rail, "x"))) || 0);
++    let restoringFocusUntil = 0;
++    const skipRestoreScroll = () => { restoringFocusUntil = performance.now() + 250; };
++    const clearCommand = () => { lastCommand.current = null; };
+     const updateMobile = () => { if (!pin.current) readPosition(trackWindow.scrollLeft); };
+     let drag: { x: number; left: number; moved: boolean } | null = null;
+     let suppressClick = false;
+@@ -78,7 +99,8 @@ function HorizontalGallery() {
+     const pointerDown = (event: PointerEvent) => {
+       if (!desktop.matches || event.pointerType !== "mouse" || event.button !== 0 ||
+         !(event.target instanceof Element) || !event.target.closest(".archive-track-window")) return;
+-      drag = { x: event.clientX, left: (pin.current?.progress ?? 0) * getTravel(), moved: false };
++      clearCommand();
++      drag = { x: event.clientX, left: renderedLeft.current, moved: false };
+     };
+     const pointerMove = (event: PointerEvent) => {
+       if (!drag) return;
+@@ -103,19 +125,22 @@ function HorizontalGallery() {
+         // Limit how long vertical scrolling is held by the 25-print horizontal story.
+         // Rail travel and scroll distance are deliberately independent.
+         tween = gsap.to(rail, {
+-          x: () => -getTravel(), ease: "none",
++          x: () => -measure().travel, ease: "none",
++          // The scrub tween lags the scroll target. Observe the actual animated
++          // translateX so the count, progress bar and View all match the print.
++          onUpdate: syncRendered,
+           scrollTrigger: {
+             trigger: viewport, start: "top top",
+             end: () => `+=${Math.max(1, Math.min(getTravel(), window.innerHeight * 4))}`,
+             pin: true, scrub: .45, invalidateOnRefresh: true,
+-            onUpdate: (self) => readPosition(self.progress * getTravel()),
+-            onRefresh: (self) => readPosition(self.progress * getTravel()),
++            onRefresh: () => { measure(); syncRendered(); },
+           },
+         });
+         pin.current = tween.scrollTrigger ?? null;
+       } else {
+         trackWindow.setAttribute("data-lenis-prevent", "");
+         gsap.set(rail, { clearProps: "transform" });
++        measure();
+         updateMobile();
+       }
+       ScrollTrigger.refresh();
+@@ -127,15 +152,15 @@ function HorizontalGallery() {
+       };
+     };
+     let dispose = setup();
+-    const modeChange = () => { releaseDrag(); dispose(); dispose = setup(); };
++    const modeChange = () => { clearCommand(); releaseDrag(); dispose(); dispose = setup(); };
+     let resizeFrame = 0;
+     const resize = () => {
+       cancelAnimationFrame(resizeFrame);
+-      resizeFrame = requestAnimationFrame(() => { ScrollTrigger.refresh(); updateMobile(); });
++      resizeFrame = requestAnimationFrame(() => { measure(); ScrollTrigger.refresh(); if (pin.current) syncRendered(); else updateMobile(); });
+     };
+     const focusCard = (event: FocusEvent) => {
+       const card = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>(".archive-photo") : null;
+-      if (!card?.matches(":focus-visible") || !pin.current) return;
++      if (!card?.matches(":focus-visible") || !pin.current || performance.now() < restoringFocusUntil) return;
+       // A keyboard user can bring every transformed print into the viewport.
+       const cardIndex = [...rail.querySelectorAll(".archive-photo")].indexOf(card);
+       const stop = getStops()[cardIndex];
+@@ -143,6 +168,8 @@ function HorizontalGallery() {
+     };
+     desktop.addEventListener("change", modeChange);
+     window.addEventListener("resize", resize);
++    window.addEventListener("archive:close", skipRestoreScroll);
++    window.addEventListener("wheel", clearCommand, { passive: true });
+     trackWindow.addEventListener("scroll", updateMobile, { passive: true });
+     viewport.addEventListener("pointerdown", pointerDown);
+     window.addEventListener("pointermove", pointerMove);
+@@ -152,10 +179,13 @@ function HorizontalGallery() {
+     viewport.addEventListener("click", clickCapture, true);
+     trackWindow.addEventListener("focusin", focusCard);
+     return () => {
++      observer?.disconnect();
+       cancelAnimationFrame(resizeFrame);
+       window.clearTimeout(resetClickTimer);
+       desktop.removeEventListener("change", modeChange);
+       window.removeEventListener("resize", resize);
++      window.removeEventListener("archive:close", skipRestoreScroll);
++      window.removeEventListener("wheel", clearCommand);
+       trackWindow.removeEventListener("scroll", updateMobile);
+       viewport.removeEventListener("pointerdown", pointerDown);
+       window.removeEventListener("pointermove", pointerMove);
+@@ -169,18 +199,22 @@ function HorizontalGallery() {
+   }, []);
+   const move = (direction: number) => {
+     const stops = getStops();
+-    const left = pin.current ? pin.current.progress * getTravel() : (getTrackWindow()?.scrollLeft ?? 0);
++    const command = lastCommand.current;
++    const left = command && performance.now() < command.until ? command.left : renderedLeft.current;
+     const target = direction > 0 ? stops.find((stop) => stop > left + 3) : [...stops].reverse().find((stop) => stop < left - 3);
+-    if (target !== undefined) goTo(target);
++    if (target !== undefined) {
++      lastCommand.current = { left: target, until: performance.now() + 800 };
++      goTo(target);
++    }
+   };
+   return <div className="archive-horizontal" ref={region}>
+     <div className="archive-track-heading"><span>THE COLLECTION</span><a href="#archive-after">Continue the story <span aria-hidden="true">↓</span></a></div>
+-    <div className="archive-track-window"><div className="archive-track" ref={track} aria-label="Wedding photographs; swipe or scroll to explore">{items.map((item, index) => <GalleryPhoto key={item.key} item={item} index={index} />)}</div></div>
++    <div className="archive-track-window"><div className="archive-track" ref={track} aria-label="Wedding photographs; swipe or scroll to explore">{items.map((item, index) => <GalleryPhoto key={item.key} item={item} index={index} warm={nearRail && Math.abs(index - current) <= 3} />)}</div></div>
+     <div className="archive-track-footer">
+       <span className="archive-position" aria-label={`Photograph ${current + 1} of ${items.length}`}>{number(current)} / {number(items.length - 1)}</span>
+       <GalleryProgress progress={progress} />
+       <div className="archive-controls"><button type="button" onClick={() => move(-1)} disabled={progress <= .005} aria-label="Previous gallery photographs">&larr;</button><button type="button" onClick={() => move(1)} disabled={progress >= .995} aria-label="Next gallery photographs">&rarr;</button></div>
+-      <button className="archive-view-all" type="button" onClick={() => open(current)}>View all photographs <span aria-hidden="true">↗</span></button>
++      <button className="archive-view-all" type="button" onClick={() => open(renderedIndex.current)}>View all photographs <span aria-hidden="true">↗</span></button>
+     </div>
+   </div>;
+ }
+@@ -190,7 +224,7 @@ function PhotoStack() {
+   const [selected, setSelected] = useState(2);
+   return <div className="archive-stack-section" id="archive-after"><p className="eyebrow">LITTLE PIECES OF FOREVER</p><h3 className="display">Every frame <em>tells a story.</em></h3><div className="archive-stack" aria-label="Interactive photograph stack">
+     {items.slice(0, 4).map((item, index) => <div className={`archive-stack-print archive-stack-print-${index + 1} ${selected === index ? "is-selected" : ""}`} key={item.key}>
+-      <button className="archive-stack-select" type="button" onClick={() => setSelected(index)} aria-label={`Bring ${item.label} photograph forward`} aria-pressed={selected === index}><span className={`photo-frame ${item.src ? "has-photo" : ""}`} data-placeholder={item.label}>{item.src && <Image src={item.src} alt="" fill sizes="(max-width: 560px) 54vw, 35vw" quality={80} className="optimized-photo" />}</span></button>
++      <button className="archive-stack-select" type="button" onClick={() => setSelected(index)} aria-label={`Bring ${item.label} photograph forward`} aria-pressed={selected === index}><span className={`photo-frame ${item.src ? "has-photo" : ""}`} data-placeholder={item.label}>{item.src && <Image {...photoPlaceholder(item.src)} src={item.src} alt="" fill sizes="(max-width: 560px) 54vw, 35vw" quality={80} className="optimized-photo" />}</span></button>
+       <button className="archive-stack-open" type="button" onClick={(event) => open(index, event.currentTarget.parentElement?.querySelector(".archive-stack-select span") as HTMLElement)} aria-label={`View ${item.label} full screen`}>OPEN &#8599;</button>
+     </div>)}
+   </div><p className="archive-stack-hint">Choose a print, then open it to take a closer look.</p></div>;
+@@ -207,7 +241,7 @@ function GalleryThumbnails({ active, select }: { active: number; select: (index:
+     const inner = selected.getBoundingClientRect();
+     container.scrollTo({ left: container.scrollLeft + inner.left - outer.left - (outer.width - inner.width) / 2, behavior: "instant" });
+   }, [active]);
+-  return <div className="archive-thumbnails" ref={strip} aria-label="Choose a photograph">{items.map((item, index) => <button key={item.key} type="button" className={index === active ? "is-current" : ""} onClick={() => select(index)} aria-label={`Photograph ${number(index)}: ${item.label}`} aria-current={index === active ? "true" : undefined}><span className={`photo-frame ${item.src ? "has-photo" : ""}`} data-placeholder={number(index)}>{item.src && <Image src={item.src} alt="" fill sizes="80px" quality={70} className="optimized-photo" />}</span></button>)}</div>;
++  return <div className="archive-thumbnails" ref={strip} aria-label="Choose a photograph">{items.map((item, index) => <button key={item.key} type="button" className={index === active ? "is-current" : ""} onClick={() => select(index)} aria-label={`Photograph ${number(index)}: ${item.label}`} aria-current={index === active ? "true" : undefined}><span className={`photo-frame ${item.src ? "has-photo" : ""}`} data-placeholder={number(index)}>{item.src && <Image {...photoPlaceholder(item.src)} src={item.src} alt="" fill sizes="80px" quality={70} className="optimized-photo" />}</span></button>)}</div>;
+ }
+ 
+ function GalleryViewer({ active, setActive, close, origin, reducedMotion }: { active: number | null; setActive: (index: number) => void; close: () => void; origin: HTMLElement | null; reducedMotion: boolean }) {
+@@ -229,8 +263,18 @@ function GalleryViewer({ active, setActive, close, origin, reducedMotion }: { ac
+     inertSurfaces.current = [];
+     window.dispatchEvent(new Event("archive:close"));
+   };
+-  const [loadedKey, setLoadedKey] = useState<string | null>(null);
++  const [displayed, setDisplayed] = useState<number | null>(null);
+   const [failedKey, setFailedKey] = useState<string | null>(null);
++  const requested = useRef<number | null>(null);
++  useLayoutEffect(() => {
++    requested.current = active;
++    if (active !== null && openedIndex.current === null) dismissing.current = false;
++  }, [active]);
++  const select = (index: number) => {
++    if (dismissing.current) return;
++    setFailedKey(null);
++    setActive(index);
++  };
+   useEffect(() => {
+     if (active === null) return;
+     if (openedIndex.current === null) {
+@@ -261,8 +305,8 @@ function GalleryViewer({ active, setActive, close, origin, reducedMotion }: { ac
+     const onKey = (event: KeyboardEvent) => {
+       if (event.key === "Escape") { event.preventDefault(); closeButton.current?.click(); }
+       if (dismissing.current) return;
+-      if (event.key === "ArrowLeft") { event.preventDefault(); setActive((active - 1 + items.length) % items.length); }
+-      if (event.key === "ArrowRight") { event.preventDefault(); setActive((active + 1) % items.length); }
++      if (event.key === "ArrowLeft") { event.preventDefault(); select((active - 1 + items.length) % items.length); }
++      if (event.key === "ArrowRight") { event.preventDefault(); select((active + 1) % items.length); }
+       if (event.key === "Tab") {
+         const buttons = [...(dialog.current?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
+         const current = buttons.indexOf(document.activeElement as HTMLButtonElement);
+@@ -279,7 +323,10 @@ function GalleryViewer({ active, setActive, close, origin, reducedMotion }: { ac
+     dismissing.current = true;
+     motion.current?.kill();
+     const finish = () => {
+-      openedIndex.current = null; releasePage(); close();
++      openedIndex.current = null;
++      requested.current = null;
++      setDisplayed(null); setFailedKey(null);
++      releasePage(); close();
+       priorFocus.current?.focus({ preventScroll: true });
+     };
+     if (!reducedMotion && active === openedIndex.current && origin?.isConnected && image.current) {
+@@ -289,10 +336,49 @@ function GalleryViewer({ active, setActive, close, origin, reducedMotion }: { ac
+   };
+   if (active === null) return null;
+   const item = items[active];
++  const shownIndex = displayed ?? active;
++  const shown = items[shownIndex];
++  const layers = getViewerLayers(active, displayed);
++  const waiting = displayed !== active && !!item.src;
++  const preview = getPhotoPreview(shown.src);
++  const sizes = "(max-width: 860px) 100vw, 75vw";
++  const neighbours = [...new Set([(active - 1 + items.length) % items.length, (active + 1) % items.length])]
++    .filter((index) => !layers.includes(index));
+   return createPortal(<div className="archive-viewer" ref={dialog} role="dialog" aria-modal="true" aria-label="Wedding photograph viewer" onClick={(event) => { if (event.target === dialog.current) dismiss(); }}>
+-    <div className="archive-viewer-top"><span>B&J — THE WEDDING ARCHIVE</span><span aria-live="polite">{number(active)} / {number(items.length - 1)}</span><button ref={closeButton} type="button" onClick={dismiss} aria-label="Close photograph viewer">CLOSE ×</button></div>
+-    <div className="archive-viewer-stage" onPointerDown={(event) => { if (event.pointerType === "touch" && !(event.target as Element).closest("button")) start.current = { x: event.clientX, y: event.clientY }; }} onPointerCancel={() => { start.current = null; }} onPointerUp={(event) => { if (!start.current) return; const deltaX = event.clientX - start.current.x; const deltaY = event.clientY - start.current.y; if (Math.abs(deltaX) > 55 && Math.abs(deltaX) > Math.abs(deltaY)) setActive((active + (deltaX < 0 ? 1 : items.length - 1)) % items.length); start.current = null; }}><button type="button" onClick={() => setActive((active - 1 + items.length) % items.length)} aria-label="Previous photograph">&larr;</button><div ref={image} className={`archive-viewer-image photo-frame ${item.src ? "has-photo" : ""}`} role="img" aria-label={item.alt} data-placeholder={item.label}>{item.src && failedKey === item.key ? <span className="archive-viewer-loading" role="status">This photograph could not load. Try another photograph.</span> : item.src && loadedKey !== item.key ? <span className="archive-viewer-loading" aria-hidden="true">Loading photograph…</span> : null}{item.src && <Image key={item.key} src={item.src} alt="" fill sizes="(max-width: 860px) 100vw, 75vw" quality={85} className={`viewer-photo ${loadedKey === item.key ? "is-loaded" : ""}`} onLoad={() => { setLoadedKey(item.key); setFailedKey((key) => key === item.key ? null : key); }} onError={() => { setFailedKey(item.key); setLoadedKey((key) => key === item.key ? null : key); }} />}</div><button type="button" onClick={() => setActive((active + 1) % items.length)} aria-label="Next photograph">&rarr;</button></div>
+-    <p className="archive-viewer-caption"><em>{item.label}</em><span>THE WEDDING COLLECTION</span></p><GalleryThumbnails active={active} select={setActive} />
++    <div className="archive-viewer-top"><span>B&J — THE WEDDING ARCHIVE</span><span aria-live="polite">{number(shownIndex)} / {number(items.length - 1)}</span><button ref={closeButton} type="button" onClick={dismiss} aria-label="Close photograph viewer">CLOSE ×</button></div>
++    <div className="archive-viewer-stage"
++      onPointerDown={(event) => { if (event.pointerType === "touch" && !(event.target as Element).closest("button")) start.current = { x: event.clientX, y: event.clientY }; }}
++      onPointerCancel={() => { start.current = null; }}
++      onPointerUp={(event) => { if (!start.current) return; const deltaX = event.clientX - start.current.x; const deltaY = event.clientY - start.current.y; if (Math.abs(deltaX) > 55 && Math.abs(deltaX) > Math.abs(deltaY)) select((active + (deltaX < 0 ? 1 : items.length - 1)) % items.length); start.current = null; }}>
++      <button type="button" onClick={() => select((active - 1 + items.length) % items.length)} aria-label="Previous photograph">&larr;</button>
++      <div ref={image} className={`archive-viewer-image photo-frame ${shown.src ? "has-photo" : ""}`} data-placeholder={shown.label}>
++        <div className="archive-viewer-picture" role="img" aria-label={shown.alt}>
++          {preview && <span className="archive-viewer-preview" aria-hidden="true" style={{ backgroundImage: `url("${preview}")` }} />}
++          {layers.map((index) => {
++            const layer = items[index];
++            if (!layer.src) return null;
++            return <Image key={layer.key} src={layer.src} alt="" fill sizes={sizes} quality={85} loading="eager"
++              className={`viewer-photo ${displayed === index ? "is-loaded" : ""}`}
++              onLoad={() => {
++                // Ignore a late completion from a photograph already skipped.
++                if (!canCommitViewerLoad(requested.current, index, dismissing.current)) return;
++                setDisplayed(index);
++                setFailedKey(null);
++              }}
++              onError={() => {
++                if (canCommitViewerLoad(requested.current, index, dismissing.current)) setFailedKey(layer.key);
++              }} />;
++          })}
++        </div>
++        {waiting && <span className="archive-viewer-status" role="status">{failedKey === item.key ? `Photograph ${number(active)} could not load. Choose another photograph.` : `Loading photograph ${number(active)}…`}</span>}
++      </div>
++      <button type="button" onClick={() => select((active + 1) % items.length)} aria-label="Next photograph">&rarr;</button>
++    </div>
++    <p className="archive-viewer-caption"><em>{shown.label}</em><span>THE WEDDING COLLECTION</span></p>
++    <GalleryThumbnails active={active} select={select} />
++    <div className="archive-image-preloads" aria-hidden="true">
++      {neighbours.map((index) => { const neighbour = items[index]; return neighbour.src ? <span key={neighbour.key}><Image src={neighbour.src} alt="" fill sizes={sizes} quality={85} loading="eager" fetchPriority="low" /></span> : null; })}
++    </div>
+   </div>, document.body);
+ }
+ 
+@@ -340,7 +426,7 @@ export default function LivingGallery() {
+     return () => window.removeEventListener("archive:photo", openChapter);
+   }, [open]);
+   return <GalleryContext.Provider value={{ items: gallery, viewerItems: viewerGallery, open }}><section className="living-gallery" id="gallery" aria-labelledby="archive-title">
+-    <div className="archive-intro section-pad"><p className="eyebrow motion-reveal">THE WEDDING ARCHIVE - BEBRA & JUBILEE</p><h2 className="display motion-reveal" id="archive-title">Memories <em>worth keeping.</em></h2><div className="archive-intro-prints" aria-hidden="true">{gallery.slice(0, 3).map((item, index) => <span key={item.key} className={`photo-frame archive-intro-print archive-intro-print-${index + 1} ${item.src ? "has-photo" : ""}`} data-placeholder={item.label}>{item.src && <Image src={item.src} alt="" fill sizes="(max-width: 560px) 43vw, 34vw" quality={80} className="optimized-photo" />}</span>)}</div><p className="archive-intro-copy">A beautiful day, captured in little pieces of forever.</p><a href="#archive-collection" className="eyebrow">BROWSE THE PHOTOGRAPHS ↓</a></div>
++    <div className="archive-intro section-pad"><p className="eyebrow motion-reveal">THE WEDDING ARCHIVE - BEBRA & JUBILEE</p><h2 className="display motion-reveal" id="archive-title">Memories <em>worth keeping.</em></h2><div className="archive-intro-prints" aria-hidden="true">{gallery.slice(0, 3).map((item, index) => <span key={item.key} className={`photo-frame archive-intro-print archive-intro-print-${index + 1} ${item.src ? "has-photo" : ""}`} data-placeholder={item.label}>{item.src && <Image {...photoPlaceholder(item.src)} src={item.src} alt="" fill sizes="(max-width: 560px) 43vw, 34vw" quality={80} className="optimized-photo" />}</span>)}</div><p className="archive-intro-copy">A beautiful day, captured in little pieces of forever.</p><a href="#archive-collection" className="eyebrow">BROWSE THE PHOTOGRAPHS ↓</a></div>
+     <div id="archive-collection"><HorizontalGallery /></div><PhotoStack /><GalleryViewer active={active} setActive={setActive} close={() => setActive(null)} origin={origin} reducedMotion={reducedMotion} /><CustomCursor />
+   </section></GalleryContext.Provider>;
+ }
+diff --git a/src/components/photo-print.tsx b/src/components/photo-print.tsx
+index c5f4a4a..bf39461 100644
+--- a/src/components/photo-print.tsx
++++ b/src/components/photo-print.tsx
+@@ -1,4 +1,5 @@
+ import Image from "next/image";
++import { photoPlaceholder } from "../photo-previews";
+ import { photos } from "../wedding-content";
+ 
+ type PhotoPrintProps = {
+@@ -10,7 +11,7 @@ type PhotoPrintProps = {
+ export function PhotoPrint({ className, photo, placeholder }: PhotoPrintProps) {
+   const src = photos[photo];
+   return <div className={`${className} ${src ? "has-photo" : ""}`} data-photo={photo} data-placeholder={placeholder}>
+-    {src && <Image src={src} alt="" fill sizes="(max-width: 760px) 55vw, 30vw" quality={80} preload={className.includes("loader-card") && photo === "heroTwo"} className="optimized-photo" />}
++    {src && <Image {...photoPlaceholder(src)} src={src} alt="" fill sizes="(max-width: 760px) 55vw, 30vw" quality={80} preload={className.includes("loader-card") && photo === "heroTwo"} className="optimized-photo" />}
+   </div>;
+ }
+ 
+diff --git a/src/components/site-navigation.tsx b/src/components/site-navigation.tsx
+index 5351405..2a4e971 100644
+--- a/src/components/site-navigation.tsx
++++ b/src/components/site-navigation.tsx
+@@ -57,7 +57,7 @@ const chapters = [
+   { id: "dedication", label: "Forever begins" },
+ ] as const;
+ 
+-// A compact chapter index only appears after the editorial hero has passed.
++// A compact chapter index takes over when the original header leaves the viewport.
+ export function ChapterNavigator() {
+   const [current, setCurrent] = useState<string>("home");
+   const [visible, setVisible] = useState(false);
+@@ -66,6 +66,7 @@ export function ChapterNavigator() {
+   const toggle = useRef<HTMLButtonElement>(null);
+ 
+   useEffect(() => {
++    const header = document.querySelector<HTMLElement>(".site-header");
+     const sections = chapters.map(({ id }) => ({ id, element: document.getElementById(id) }));
+     let frame = 0;
+     const update = () => {
+@@ -76,7 +77,9 @@ export function ChapterNavigator() {
+         if (element && element.getBoundingClientRect().top <= marker) active = id;
+       }
+       setCurrent(active);
+-      setVisible((sections[0].element?.getBoundingClientRect().bottom ?? 0) <= marker);
++      // Start the compact index when the original header leaves the screen,
++      // rather than waiting until the visitor has almost left the hero.
++      setVisible((header?.getBoundingClientRect().bottom ?? sections[0].element?.getBoundingClientRect().bottom ?? 0) <= 0);
+     };
+     const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
+     update();
+diff --git a/src/dedication.css b/src/dedication.css
+index 84ab91d..4f99f0e 100644
+--- a/src/dedication.css
++++ b/src/dedication.css
+@@ -50,3 +50,9 @@
+ .envelope-letter-content .dedication-signature span{display:block;margin-top:.3em;font-size:1.1em}
+ .envelope-letter-content h3:focus:not(:focus-visible){outline:none}
+ @media(max-width:760px){.envelope-letter-content>p:not(.eyebrow){font-size:1.15rem;line-height:1.55}.envelope-experience.is-open{padding-top:calc(var(--letter-height, 1100px) + 48px)}}
++
++/* Disable the browser's competing scroll-anchor correction only during the
++   measured envelope transition. The pocket, flap and paper stacking are unchanged. */
++html.envelope-transitioning{overflow-anchor:none}
++.envelope-letter-content h3:focus{outline:none}
++.envelope-letter-content h3:focus-visible{outline:2px solid var(--color-wine);outline-offset:6px}
+diff --git a/src/gallery.css b/src/gallery.css
+index cd91ada..b1b22b2 100644
+--- a/src/gallery.css
++++ b/src/gallery.css
+@@ -110,3 +110,14 @@
+ }
+ @media(prefers-reduced-motion:reduce){.viewer-photo,.archive-viewer-stage>button{transition:none}}
+ @media(max-width:860px),(max-height:679px),(hover:none),(pointer:coarse),(prefers-reduced-motion:reduce){.archive-track-window{cursor:auto}}
++
++/* Keep a photograph visible throughout the viewer's loading handoff. A tiny
++   genuine preview covers the first request; later requests retain the last
++   decoded full-size image. Never fade to an empty photograph frame. */
++.archive-viewer-picture{position:absolute;inset:0;overflow:hidden}
++.archive-viewer-preview{position:absolute;inset:0;background-position:center;background-size:contain;background-repeat:no-repeat;filter:blur(6px);opacity:.85;pointer-events:none}
++.archive-viewer-picture .viewer-photo{z-index:1;transition:none;opacity:0}
++.archive-viewer-picture .viewer-photo.is-loaded{opacity:1}
++.archive-viewer-status{position:absolute;z-index:3;bottom:12px;left:50%;transform:translateX(-50%);max-width:calc(100% - 24px);padding:9px 14px;background:#171613e8;color:var(--color-ivory);border:1px solid #f4f0e744;text-align:center;font:500 .7rem/1.5 var(--font-body);letter-spacing:.045em;pointer-events:none}
++.archive-image-preloads{position:absolute;left:0;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}
++.archive-image-preloads>span{position:relative;display:block;width:1px;height:1px}
+diff --git a/src/hero-loader.css b/src/hero-loader.css
+index cc18ed5..7c5fd5e 100644
+--- a/src/hero-loader.css
++++ b/src/hero-loader.css
+@@ -446,3 +446,12 @@ html {
+ @media (min-width: 761px) {
+   .hero-copy .eyebrow { display: none; }
+ }
++
++/* The full-viewport art wrapper is deliberately non-interactive, but the
++   individual finished prints must be hit-testable by mouse and touch. */
++body.is-ready:not(.is-loading) .hero-art .hero-card[role="button"]{pointer-events:auto;cursor:pointer}
++.hero-copy,.hero-art-note{pointer-events:none}
++.hero-art .hero-card-one:hover{z-index:1}
++.hero-art .hero-card-two:hover{z-index:3}
++.hero-art .hero-card-three:hover{z-index:2}
++.hero-art .hero-card[role="button"]:focus-visible{outline:2px solid var(--color-wine);outline-offset:5px}
+diff --git a/src/interaction-state.ts b/src/interaction-state.ts
+new file mode 100644
+index 0000000..105a561
+--- /dev/null
++++ b/src/interaction-state.ts
+@@ -0,0 +1,26 @@
++// Pure calculations shared by the scroll, gallery and envelope interactions.
++export function anchoredScrollTop(scrollTop: number, actualTop: number, desiredTop: number) {
++  return Math.max(0, scrollTop + actualTop - desiredTop);
++}
++
++export function getRailPosition(left: number, travel: number, stops: readonly number[]) {
++  const progress = travel > 0 ? Math.max(0, Math.min(1, left / travel)) : 0;
++  const renderedLeft = progress * travel;
++  const current = !stops.length || progress <= .001 ? 0
++    : progress >= .999 ? stops.length - 1
++    : stops.reduce((best, stop, index) =>
++      Math.abs(stop - renderedLeft) < Math.abs(stops[best] - renderedLeft) ? index : best, 0);
++  return { progress, renderedLeft, current };
++}
++
++export function isImmediateChapterJump(hash: string, distance: number, viewportHeight: number, reducedMotion: boolean) {
++  return reducedMotion || hash === "#archive-after" || distance > viewportHeight * 2.5;
++}
++
++export function getViewerLayers(active: number, displayed: number | null): number[] {
++  return displayed !== null && displayed !== active ? [displayed, active] : [active];
++}
++
++export function canCommitViewerLoad(requested: number | null, index: number, dismissing: boolean) {
++  return !dismissing && requested === index;
++}
+diff --git a/src/photo-previews.ts b/src/photo-previews.ts
+new file mode 100644
+index 0000000..18d97e6
+--- /dev/null
++++ b/src/photo-previews.ts
+@@ -0,0 +1,48 @@
++// Embedded 36px previews generated from the original curated wedding photos.
++// No additional network requests are needed to display a loading frame.
++const previews: Record<string, string> = {
++  "/photos/2D6A0250.webp": "data:image/webp;base64,UklGRroBAABXRUJQVlA4IK4BAABwCACdASoYACQAPrlQn0unJKKhqqoA4BcJQBg8IbrDtarCR6u58AIke4TMM7KIWAAW0NMCBe0u5N4VxXlqkpKU7NvZ7A0S3q85CxfgAP70tx6xpwwbJM8J/oLX1jYxXMPWueCffpRXIN3brViuTK8Sv2Q1kZA8F5dIRYsaaSKJayu4tbKTbrn2TKeaBCS7FsHTE97IRnjfRCMM2ugAa/WUkABrCwFcEvRbJ8ytThBFDxIipLzGX/T8OUr5QZHakRXsR9ZwjbriCUV2vzA725T34LDYugRsCNNOWv5xqdxcQtoA/qAgXo8EydZ9AgZCKSxqSAnMRmbDKV0lH1vVQwnegxfsCfemx+JDEYAy/W51a2wF1rB21lxx7KmDBS1DdwrBzX8ev10Wy/pqfKpkqT07mG1dhZqP3iJUUb9fREpCVVgw6KE0D66+YlyAQw7A/HQmAkrZmwRR/2fNK6KDe9IOV2VsFTV3nsi97uodJp6OG+PLQG+8Hrgz/Rk82/IjDiHKTzgF/aCzdeSkO1ccW0yhr+LdDjvdMxbGrpTumDS68XrpEm/hrTQD9hkqoAAA",
++  "/photos/2D6A0308.webp": "data:image/webp;base64,UklGRvgBAABXRUJQVlA4IOwBAAAwCQCdASokABgAPrlMn0snJCKhqqwA4BcJYgC2+408LBbKArgJYc8K2O+oL0jRL2qY4XetVCCEL16vmzwv4uIPsj23zkXC3qpdwy6cH/1TJ74AAP382+C+3yuKpcDGxLAHGvGltlXL/2HxCnMTKAiaZm4uCg41DgUN51U+ZgZWksa1vquugwnd69u8qWNiSG6Ep+pqRKzx5xKLoXFcN+JZpQxO0pNbr3cmGuWkkczW/JEeUWuGv4dhjwaNH3qY/33tZzTcp6BTguR6i5ejFD5v95naIrpEXSY70+9sBkRPyF0ZDfaq9wNlfZzw5WpEtkBU0UUDlabKCdvy3yS2FQ8iszPTYkOxqHA78xoLoZ/q+QxHW9tem7F2flrkl4MJ1sm0g6Y0/kEe0bGXZ9NhM6w4RPMBtkNcmhJ8IVRhdM/oCCi8jYokgLeh/KRrGmPtEbUA2fH7cXv0TIFnfbH1TJ3HprsRzuDulK8R8Oz/ci2HgM0cDvoWWRrD0V77AmHwlGxru1OXqZcSohlh0An9Fg+zCTwdzL/zymgF+U1bJdZgCDarkFJV16GvDRVXXhesJBrJdc6RRieYU/SlfMZqf4/NKOsoWfd2ma3uch0CWPgURFz0qDiYIs4cZZcDHf3FkjseGBEI8Nray8cPgAA=",
++  "/photos/2D6A0453.webp": "data:image/webp;base64,UklGRvABAABXRUJQVlA4IOQBAADwCACdASokABwAPrlGoEonI6MhsBqqqOAXCWwAnSD2PLW0szScTFZg3Hb8KXoPHjCa7cw9wOAYmopGeAnJr3D6SHt860L/fz7M+6UQiYndAAD+l02cEyeLxSrZiiXWXC4npjqYzDlNzI6dAAYdZEo8TepP2LFHIk5AHVVaXwKpqiRLAn+fXRkFvrTEw6nE2V4SBD3fPgGGa8SgAC9Jo5WjQ/fsYusw1ls796UmVGy0OaA+nsc7L8caLGbB2+/FHFqG7swQtuIXW/KLBO6PaxJbP9sccm4FvFgvouU08SjutwGiDSm9B/4eNo5MgDmiLsuiKDk+LB8o/usXOLT9tpriTNyLxg0+DGw+GCph+3luoOdrDMmv/uIUCOf7Go8/6ibJp8V1/+Qg21fOb61HQjMz5RJBfgRoFW1UJlpNeedi2hefU4gvZNwvlYOD/q97FwXqZc5Ul6Cy1Aem5dTGQP743/IJ8x9hWxLjQiGC2Dt1CKBjchOFBtxvoE+EQrFMNoFYe7YKUQHgVVSe4G8Uph5oF7FyprnFmsbPCXHs6UgzcpkfbG4Pw/O9EOdXrVZbQv3D5ZCvhnI1O2uKQueHpjHz0Q8JbFnJOxBt9yL6r85T12VHlYYk2IvyBwjDOnIG/qg5zRAA",
++  "/photos/2D6A0547.webp": "data:image/webp;base64,UklGRqoBAABXRUJQVlA4IJ4BAAAQCACdASokABoAPrlKn0onJCKhsBqqqOAXCUAXzRsiN21VtNCN62wZDuEq5lNTduSgtrhZdhGZbfWTJ9EDEFy1F/e+/RUkx+EAAP7w386nraskSZwmZzYP0cHPFe9dXAnXbDs7ns25o/kIBN5SRYU7Kdp8KWPKuuJV6i2awTKNYOxvNAw5g31iWnuPVxlOLb2hyy3zT8UvvtVQoQXgKA7bQipkNbzop3ik+3c4UkZnmB+YuYWvD3p4AFAwYpHQGIRst12ZxROQUM/wJO5pwX2jx9Wfa8bPlaOviTNs7asG/H8G8M3thN5WP4WiUlHP64m0HojFUKiqEtvOk4Jpdpc+g6sM786+h8aLXjxpAz8bj749e/3/yXx/Ae8La+JEfq0Zr5cO1TCbEXV8FwTcuE2WGyTWj6FTycxH/BFSk2GeSYz7ZQui0yjUHmyno9rU3biXprMih+ml16Ge3fQBEtwiAps2hRN5ti7wM5CFAhUy67HA+ya7KftInXncPDsZkOpBf7/7iKwhoIZevrP7VVptYd4Bn3PAsyLrUbFHAAA=",
++  "/photos/2D6A0641.webp": "data:image/webp;base64,UklGRgoCAABXRUJQVlA4IP4BAAAwCgCdASokABoAPrlIoUonJCMhsBqqqOAXCWwAuzLKdw2vYDvRRLOkbV8Ez6Y51cBdx9eUvmmROdBQcL9kYETFaChQUTKA34/VJB0GxtaHFtC5+ybDFcifrwAA/prTCk4xgBgmEV7VobRHPem1ONyOrpoDJvN4vA4LV8I6a5yYFwegNWtEm5KWf0QlSyABxdLDnrRbva111d7k54ma3O9YUOiJAHf0ZtCzleICfiGr+cpg0UfGIh9ieUyAaGwgJkGZr8eY4RmK/n4nEDxN91ICucXHz60IcBU38Z9JSNR2GPrPG6EEzfyWPt1Dm30bfV1Ufh3O+gZcRT2p7IfOA/xSOAyv4fRjDN2z9F3YnDtcS+/l2SeoLVSCDSf4zWwDiNmnoFwABtJR/S00qk86uU/0AiUT9jlfYFwDoMPuDXmC9/JuqbUtL5Eb8iRgO0t2cRTcW+6gZXPuUBngEAPBmgYxMaDMtKUxBdh3Rq5dfY+A6MNeJF3Dtg6lbwwaK1fmDQaEfRn7Z8jPXmVDux98GC8ifaS+lOR3xDGYWi3K38kETfuWqrYSOwWCraa8I4ReYpwUk4rnIlICWdHXCqpJgOrXvVrVd/DRZPxoAhLV1VwI/dIBn7W1VKbnPrpRz6aFf5afz+LjW1wFDmMvlpBQDdYryAN/JC+/bXQiS6gAAAA=",
++  "/photos/2D6A9958.webp": "data:image/webp;base64,UklGRhICAABXRUJQVlA4IAYCAABQCQCdASokABoAPrlOnksnJCKhqqwA4BcJZgCpLUFSFYoD/psS+Ae17fnzA0gTNAclCBCS3x4Wmckp+x5HjL+VgogkNiC/GMJ22QbOFfal2PqiIAD+Ty8xH8FkEzbvJtO0rdQdnrNKYSgcv9ojIX5Lbu7MuDQoOjId/TC/FSCUZC0BaUZxf+tUYlVknSYeVexVe5y9RZ5NU8R3SFtlkLvG0xIZzzDN8xpB8Txv4HalO1d3nZWkvxw6iPnX/SkHC+su4Raibny7ZfOstZp5l++GNJbeSOfI7Y4yhN2Y3+dt6PUT7EqfVYXvBMOryAxJHqRtif2/qN156ZS3T7EpAds24qWYO9GLCX3nP7V1XxPstqmXH0mLwXK/MPng/a3HWYvx9Hxw/y2OjyUVfU9c4Qcgq4d/vQcGzP9SppsmbJzRfGb5z9Y/uUPqtj/jbu1+/cRqLLs9S1ytwDcFZz/YUsRVdSyyHSJNU7IFzHkXhGJs06aaXTxLsldb2Dg1WKFcU8FvCOn4FcbFeacM1BXMOdogXAfP3/dX1uf/WpUTKG+5Ch3BZSncT9mIKVc24Z5dXpFH+GXw6u36QIoRGTs6m/weYQcDyNfwJXQL+Dei3U6VYL+/rBzwSyH9256mRdRphiFRj7GQ+RdurrHju61tu1Ij/wcmUEPIw41xog8fr29htf25KAAAAA==",
++  "/photos/TBS_6735.webp": "data:image/webp;base64,UklGRt4BAABXRUJQVlA4INIBAAAQCgCdASokAB0APrlQnksnJKKhsBVaqOAXCWYAp01BU94ZzuUEnEf2kxgUcHlFbfhPR2+KrWV2ront/bgkny+GZeGLlzA9OsjY8Md1RJiiI7vJDKRVUUBtAAD+jBHPJLpjuzo+6PRimvQfq86r/9x7eOK+ujbu3AzTqdZ07bszW14KN0TMjc+TldawvSEZwb2M4+O2+A4aCe5qnLgEE7ZZudOn57v5kudJl+qdkVTjGBrTUFSoqqJRXl+7+wmKsoCwsMrJIwPiG+Tk2qll2IAU+zvydE7ZN/PCRnRmebsvuz5t+A7Ogw6byFMpmtyF+8UACpwCzdl9zuDmwC93QDVsBaws8NDsTZU1e54DsmykkV4Q0DdvC1d3TYFUvLOc3E98kMOWmLRUVALtrfL/KIRvo961AJLW+eyPnlMM9+X2qMhXHDCJS80lrbuzXXOUCBmWxb7Ad15AaaULvGOrujCA1SiHqjguTFxd3aCYifdpMdFB+E3hjfOsFKoPHiFvLJic9D/cocdSu0eYKnvlwO9ZgYQjqa1acj2AxL3cDwt7xj/xV3QbzdnaYAvdlqurbhLuo51NvNAt+2IFR9CZ9KGHJbysbOPC/HX/7pp948uzV2AA",
++  "/photos/TBS_6740.webp": "data:image/webp;base64,UklGRrIBAABXRUJQVlA4IKYBAABwCACdASoaACQAPrlIokunI6MhsBVaqOAXCWIArDObbHfoGr4n/jeBvq6/gzKUK1JUcEUShMNtWr5Rx/XuNrMROlhIElEMs9/oPUQAAP7x0lyNerIy0W1t6gWNqB3I6/1aNKBd16YCfSU3spiM8NEVP1E3U+68iQBNvtgT8kWb/ujp+XvReuE8r4NJbts7uso9On9INNs9KCXLKbXs9cas+da4clqB33iVOP7VU6fBZQH3o9NXSayRUH9FytKDGJue0lQ1DAoBzBk5sfOpwwdhtFeuwuj9uuJ8crZ5w57oEXlhytW6MSdN0CztAGWHW/8DoJBqhWVdTA6y2O8Ozlb/kODC3pIcQON+VK9BDpDZdIVq9N9jgvrR7CXwNbqSSbgZWxeQeBHvnmt2DR2L1bYGVsDdzvw9k47nrAY541t3+2jVohPdoMyZEfg0rByClxz67UNpM7rVBVxN1mROiaDGrCgn98X47lpehJKbnpNrc/tjj8c/gFRkk2a///l/vkQ+z1eaKTaytgNmgwvYDSNlhdf1L6KJbCho3X3rKGdd7j8ZM+QAAA==",
++  "/photos/TBS_6826.webp": "data:image/webp;base64,UklGRroBAABXRUJQVlA4IK4BAADwCACdASokAB4APrFEm0onI6IhtVgMAOAWCWwAnTLQgs+geYJXeyC7GSfv4f8VJyAwQJZ62LoCM0YM9oIQl4GNKyqmp0N5S1+0RZItRrA4AAD+6Om7V1Fn2WtyNixOqDYieao6CmyGnsV8exmDwdZqQnPUFAozaAHXdw80uqbHRPqOKek5sjFQlecfdg81Z3/QsN9WUi9iEUS8XfoNS/4eLaai3tYCnP5h5Q3HBP23maGOpYnHPLGM8ww8wK30/oy7hf0HpAv5asIQ0jcc79mi69UDjqQKh0i6USRSolivhBfiKL6Zi2zxRsFkIaoYiym0LOOZ8o9v2Nrz+UpYmTE4/p66XUysWExAxa3QJZ57K/sedEHpdWVfEpj/ZNwlnEh8/4njTudA8K7/sIK2NsfolF9O0aUUOE9yAU8ntFku0XNQbzLbSq0uVAK+Gv9DO/roNvWV5EUmsD8DV5TW0S9rh9Xc/o4pPT3lydeHSt4Mo3/BeVLFEKwcEsYgZu0fKCwyLKQaOuodSo/BBdpyNUnqrqvz3IzT+Y2WpltRtc8PlzORIosAspwWFP2DqAAA",
++  "/photos/TBS_6877.webp": "data:image/webp;base64,UklGRpYBAABXRUJQVlA4IIoBAABQBwCdASoYACQAPrlMnksnJCKhqqwA4BcJQBe6tWyiW4mVA9vw6vJYxtbpMddHpjE2CPO88FDO0Hd8L48J7n1NH/GAAP7ZnM52K2W7i55xlzq2wHuX3TWhaJiHDqskmoQOYK703y9VjjfB6xcZRzRjVFNxHUCnaoUUCguDWYa2Jn3WkazOj9lF+aMLAKE9n6Uj075QZYnyQhH6bXTLvIgrpMAG0goAKF/LGEYA0/LHpk1O4hlyK6qPRFrQQGtni5/dXMF+W7S8yHfvJwbh4pz0nZWlxO73aveDXEt9UVf5WXehxATW4KTpxs4h/d8IkbvN1cZo2e1ZwftwAmB+mDwnm8pT5QiN2zO0rUVulGiysHPk273E5lb921ke+Dld3HWYy42NRcmk7YOEF+ZO0fB4yEQZ8Yel8Xg9V/hyI+Oyamm/xGLcwx3Uxc1rfI7EDtx6zJGf8Hj84r7gf/Q70afZWMwT1BPI+L547Ejv0H3kknSAHbVHxRh9SI9WF6BdIRuWpqrp8PJ1BYAA",
++  "/photos/TBS_6921.webp": "data:image/webp;base64,UklGRngBAABXRUJQVlA4IGwBAAAwBwCdASoYACQAPrlSoEwnJKMiKrgMAOAXCWwAqSeUODPIps9g7qg9Hcgvf4ca/mwm6hgnew0WuTYrOBtML1iNlSAA/ZxCGRARTJFnzVuCs9G+0IEkWjgZEh3uzqVU02F2MHxNw/CHcO3Ql4doY40/oWI0H5CgoI1dggC0TLNUOC1JDngliW+QWDJyDjE15/4p854zsjwYZiW6h+8yLxM2t7Idq4GpON1iWA/J97OJsTUdjhEVo82Bon41JuHb1Z07JtPhJmQAQloDf/lrQx1xSzC5J49cGudKTFiP2kzgoXKNITXJyWrifSHzTIFukmmb27YlA9pswYl3Vw7pFcKwyeFqEULtzMmxWV06/sx1yUXYN368OYgmIQiCl3KP6f9PKX8NCaPzFRj/7dy3CjrFLIgSOLDDTZfsHQClv7/qhHWAvY38BchpINKiiHClzvLWjLazwib1PMOu380GLTKS6Eq4pEx7NhryAAAA",
++  "/photos/TBS_6924.webp": "data:image/webp;base64,UklGRnYBAABXRUJQVlA4IGoBAACwBwCdASoYACQAPrlOn0snJCKhqqwA4BcJagCdM3V9vsz3MA4KDaddOpmoEp4iRggx6zD4mjQj9eNYpGHSE6DqaizOoxoAAPyE22UUlrW+BOL+Aml95Mlli73YvHp8JvbYIkrVcvLzY87PpwHfmDvVMB1hX9irUytPmT7pCxv6cC0NFNKTkoAXqaIk3mPf5y4kTSz2bf7R3/jVTT5dS8agh6p5wTxNYDwY3DUaCE3MfKw9+yTB5YqDpBrQH3mymBj0N2bZrDLXDrvutqJU5yl0Jkk6mmls15Ysi3diupb95HfXqiGIfeBDxMQyghI5EhtFMp9MXM/syh+HOQAplyXbHzy8ZVS9aS4hVcqbLxu/nZ6Ym26/6dyZcyqvcGOF4FL4BguU8Y7bXOf/jeEul/23eXEDqBuOG8XjNbGSAKvskI7RJfgAVQ09Ic+7dQXl9m55l+CQSiM+0c4EDJgqVgG/3P4j474zggAAAA==",
++  "/photos/TBS_6927.webp": "data:image/webp;base64,UklGRmoBAABXRUJQVlA4IF4BAACQBwCdASoYACQAPrlQn0snJKKhqqwA4BcJagCxH2MLE8WuDZG8Q31Mv4TAv68ceLC3bctDsPW2RGM21CxG6NCOlELX8HgA/dUKbf0lfIarKIZznW/Tme2AH8QdTXBBdtcl2NcayHc7RpbOxz0XxeKoBYAJGUu+C2NJ2Ig/5kL2QotVYaaj2xjLkhaCdH/MyYZogN/VNAjm43gsIQELEgF8D34X4b9kvKf+0rhstn0d2zEG0eMiSXYCUajMNuMmKWzb0NV0e0ueQtQhZQCft+xv7P8xedtrFPeW+Y8EhmBchhPhonD3Yg/7bcDvWdSAJ/40Jl+NqgWeHQeX1jVZbqtA9JpBktQOfqTNva7w91/j0V7aZu0sxp9CBBrWd9WwFc8UuTdgj+bDvnrm3DTQ5MPWTHD0vlP8YZuN/zpIU5k3SJl0Jih7CFbhwpluEExLY+15AzTA0RN7J0vXMGFgAA==",
++  "/photos/TBS_6951.webp": "data:image/webp;base64,UklGRowBAABXRUJQVlA4IIABAAAwBwCdASoaACQAPrlIoUonJCMhsBqqqOAXCWoAs4HdW4SkbvMEU/vUOCefmkhJaoyExn9Jih9OB32H2Uxd4DGJp4AA/u7urtiwFTBI9DLMDkLsX5q+l+Iezy6Sgg1E/7ajRAJ2qMpp5LModU3iVJCT4y7Wlk2WY7uE03/fEWlun8blHMHFVvyngpOWtov2eVS7vR/YgI8PbB6g/+89GSBJTWsqrCc79Wj8r3pH1Hsag/pZ0bhndy28Yp+/HMeSVVafyOG3i91ZTkq2OzgRnKMf5w+9TmjPlf/03avYfxnDOyVGGz3j9sg3rSBKQon83KkHf047Hb5GaibxlGUk4S/AaAdE0ekDTxhs8CEKKHqeCwczdbOIJRh88Vt5TPCGWprVAa9T1wZt66i/5yBYDf0C6NH1ep7Y6FEaP3Wm1dP18hZDehJ4JvU5M6x21x9HvmTAzIiVvxKWjAPqObgzI8lbhM62DeZoippEG2nZIVBJyWfnNInWdaGQaZQV0Ja6cAA=",
++  "/photos/TBS_6968.webp": "data:image/webp;base64,UklGRmoBAABXRUJQVlA4IF4BAACwBwCdASodACQAPrlOoUwnJCMiKrgMAOAXCWkADoM2SyurqIMZuz/x5FuyZykp8NBFpeTnNomvFefifuX7QTNtV8QScJpoAP7cMWHlaDpNUC6ijbrU0woVLOOqEVq7GvAVdo96Isg1ui41Z8KPa6FyBgLA7xFaDqdfYlgR+F+f9dsB9u0KgZJYcQNVE5I6nOAph68Q1NN3Tteqd8eIcykYtSLGH8N/6AfR0cMJZeuzmZR1HNokWqGePHyi6wtrjJDAeuezA/JeE83hXUv/QI+qDO+rYkXDifZrCwcwuB3ZNQf8pnxrYrvrUL/5xiBFtam+oensT6LVZOJXIKW6NvrM5Ny34Ac3wEgKAOYN4dcuSLxrtgf58W4epgwjkd912B1gbd7QaMHfvcICXyFY4wdUZ5LgechJ16FtuA6fX9igpVbecUL60UU4TvCT1YS6ZRSq6z1P7x+eZRFsAAAAAA==",
++  "/photos/TBS_6981.webp": "data:image/webp;base64,UklGRo4BAABXRUJQVlA4IIIBAABQBwCdASoYACQAPrlQn0qnJKKhqqwA4BcJZAC9+MnGBVgROwU8YbUjvpmYb1mdCDX6kp1GDg1XF1h4wNkXOF/shb2AAP7uHdaGFGfW5lj/Z6QtX9yD/gXvOiQRpJ7vsvfhG0BkACq57WAjDxw4wqmcuo9F7ZWdpIb+zn6MmPr76fFXxyK1vOC2PucayJkrFlybRUAutQ0JcR72FmMN72dgNXn9aXPIx17PqyG9gQNyZ7wBARr0zeOnpzp81FVwnFoUvhgFDHbnseB4Sb8SSfqZ7YVdnymPWriusblnauuw/a7pTgZXGQBMp5BurezCb5JriUkPMCZhmXko4Oxbi2d5I1lAXKxQS38iFlBiPFfPD/TE+XSGCV/YIHk7SFTs5SF+dSTKJIdg6XiD5GzucvpPqGB3nstAE7QJp3/VY/9K0MV8ZEuJbfz/0Vw8chgglBauetdHS/GGvUmSGLubwUCtp19HiYlnCfNIgC8Hgs2vGyUVqmPeaDypbD+YGAtbsyFAAA==",
++  "/photos/TBS_7022.webp": "data:image/webp;base64,UklGRoYBAABXRUJQVlA4IHoBAAAwCACdASoYACQAPrlOok2nI6MiKrgIAOAXCWIAsR6/Fkr2LXIN83SuM8iwlH199EOmhCdJPNGGHFpXXb39PtWlF1ERzTbnz/EjUAD+7ZPnOIjCa7sXVTovlEgDpjW8uHwTLBtT3WbJl9pCBYA2tk8SN2tf5yIlRGKjhDfljnwDRJCGI64T+1HT8ejs3owcmvhncm0f970r0H977u39VLb9IAQN/AwM989sbis56lp2sVeOIpHNzfD/iH1ekiNmV5hUVMBensriUC82ttkwTdRLtD9bcaO9L2HkWE3MzpaG1gCxHgz6qSoZExtjzAxqxcfUlq72XrntOJ3I4nwbSguVHcluwSJbkJZh9KjxZafAGYcXYEv8DOcx7ThSXzGNp+Q4z+rayrY9mYey2hfJeOfuaDWVBGxVuLdL43xt4tY1bKqxQ5WTPn+U4XaLOHRu/JnQCddlbgo7X9UsrcFEw1Tp4H8Ujx3d9nv5IYmO3nmKVRu/gkR1JsEiMAA=",
++  "/photos/TBS_7089.webp": "data:image/webp;base64,UklGRggCAABXRUJQVlA4IPwBAABwCQCdASokABcAPrlOn0unJCKhqqoA4BcJbACxHvaEwMO0w20s0+Vx7XYG9ywNJBNE8j5Xzys3fbu+1h+UoLq9UKOrGL8t94/TQVFLEUukWqE6DEAA/cVgbS1voQjiTjPimm614zpbhvLpzTlBzVzR5sxo2FzBTeXX1i0PixnmVfIfN5+wOvEWr+7Atb6CF3c/571BVcPvgtfUNoivk6lu22oyw29j1DSjvAbar01R9GR99QgAiWiHlMwjJTuj9XoH+fsx+qRnun1MS4PmVcaN31gPDz1TQBfSqGR+SQbsuSbTPLtFBrc4pM+i18Owfz1VdJroON2UV9oC1UNiSgYAS1PJa9kSp8pqzEviwhnMn+w9saadztHtUK5q4fo9Tv/grHd/Nm2kwa6P9QoX4N1kdFo6xqdrvENBr1VJh6dEa8Zlo2C5PFubMCsZMsT9nrX+IHpEVi7zySR1Qv5i9Qc1gd4cc4bEJEiUd03XCapdaLebPm8JraNRVdmjIiaUhkXPa59TScn9hTma/VWt/AyQBwk7XOWoJdK/hcsZqbqVNDUq7o7T77mP/bjPApB5A/JOu72x31OQtJy9dN1MSZKBPapKKTzeyhNmCy0okFbiXF6vSvBDS1KKzt5FBKkdWZbmnQ0y+xlzqiTFnrIbDeiuP/7sZacbXQxSq0gA",
++  "/photos/TBS_7093.webp": "data:image/webp;base64,UklGRoIBAABXRUJQVlA4IHYBAAAwCACdASodACQAPrVInkonJCKhsBqtUOAWiWIAtQNHYola8LIAF1ShWS8UF9e5K9vDd37HybqyQ2a8SIHxfCb0EP237KgDrXqxAAD8N4WaFPw+h3UB+PB5QjZF+6dNlnBqcWT4okDf1o7ps3/7aM/vKBs3uPDvvRATABu5+ZrBIMiiU00GPfWDwLYjLDu0/7ocmKLL6Xz0GbM2FdUEWww7PwRU010+7ZP9hmHXPEGj+3udFAQzd13fLn91/z9oJZQ/KQSzVT1gMC4VaOFnXxaPBIemEoEvtdLCnFapRPg/FI0aucJAfLQf8b11rY6RIop0fghrRLYIVGQNdVeHAwVZQlSNOW2GzTlD0AbYe7ECTorifPVSEz2HduA288xFcYLb1yq0CxeH6lAdBpShx4Fv6xejUUB712XeX/HbdNPSX8YSZB3h9BHUmHMkPwYS6G/0e+/oK1yF+f/2NhAE9dSEuumqlRWh9D4jIUmXtA6IKqx/8MUAAA==",
++  "/photos/TBS_7117.webp": "data:image/webp;base64,UklGRtIBAABXRUJQVlA4IMYBAACwCACdASokABgAPrlQoUynJKMiKqgA4BcJagCsMvtKn/woxz5iRu92DZuv/peFZG5KE8Y1GrLMhWtY4sxdqUFH/Su05B0Kyo/z4mNzSAAA9kfJvU7Vj3C9Bcn+ZoknKmOpvUdbqH6yZPKLaKqNTRVOE+MFUBAL/QH+AP46oZYne6BnPriXh9qVgJY6cGy8lQKL/CoTKw3GCULfiicp8MN4dydbTpeU/JOPE4ulekWTtmSIb5YCUm89PIJbFpTMF/v4QDTSnLm1cVwEcb3esRtQ94QsyB1Z/StBWQt0/x9kkZ/+yYGO/Lr+ooiOkAXCeVD/D6AIVEi9WGOsex8sYgnaSoqI9IrZDTvd2PeCLts5nUFekDh0MUSCck0HE3L2k2UaUPRKq/bSHV6Ml1OeFAbCcza43ao7njgg5eoA3/YE2/rFy3g5M2tR/VtaSs6nKqedb2IV2TceH/To96ooHMQqtd0jRKfetPTJN1U+jclDplTkWRYxKtEvcdbuRsbX9iW8aX6sc/7o4Xumah0GYL/MLDixPop/kxf0ARyCvy9569nKiGxiOn4ypsU2HO35HdQS8qnuLWW+zLE7ORnzUVcAfr3lbKAA",
++  "/photos/TBS_7142.webp": "data:image/webp;base64,UklGRpQBAABXRUJQVlA4IIgBAABwCACdASokABgAPrlQoUynJKMiKqgA4BcJaQARGHgNKzVDPSN4rNUnz3EymyLfNE28zA93eF1cDA7zqnCNFoyKBGNDUJJbRMNWUFp4APa/PzgAVU9ZwjjfgfpQKF4QiDHd3xL9+jaYUFGOWihJtoI9EffkISis5yCzTM8lR7O6tveR/z7s30UXF843MkP/YYG1iTj/1hhtlswmjwBObbUquwI5eLsNqkIyXiUc7W6FSR8jDl301zSzKT0Pkv9IKR3Dhgdle/lmk1NGOZRTWCrWBv1Tfx+CG0UemjIV90668MmrueCt33D8o36graM8AXoH7XLqesgqiFRle/xjttVtoy4u9ArghV9K8HPZad5O5XfuQn1BJzEAoUlYG8mXHQznUQvKtrMBx3zb6utz9o0Di/0WtAqmhbs1YN8NRqKdgk9z5BAgoUKXzvjs81h2Svgijkik0BS7lsDyULagVVH6Wfrzt7uYTn/a9BFC698Wegc2qQ6CDcDChRhHkREk57rpSpdhzgAAAA==",
++  "/photos/TBS_7153.webp": "data:image/webp;base64,UklGRrwBAABXRUJQVlA4ILABAACwCACdASokABkAPrlIoEunI6MhsBqoAOAXCWgAnTLFsBSQXaq+W06A7PJXrLibJyTgS/vc9ohWwr7wdd5vm5iif+bCK42q17ALaJwcYgAA/vZJO6gAlg9PD9toiyY2LXGj2hEmyC5ODmD9n+4xmq8/dA7nfV7UIJDq5wO3/ESHWQPwxY+22AOdhQrxKFX8KsbKs+uGoWIdXiJ694SLkp11MMYJaTWakq/mepfaS2PmBOgF8m1H0PoSIuPps6y9WPhJzCDUTI8bhTlTTWPHIRehVtvzkfYoIyLzFrcDRE/pIbJ6nSXqldT3DGpbcB+qqp1VbjwcXqmAYsZBGD67R4O73x8XqbN+QspFT5+VisVFhK+RU58I8rY3RGlD8dnTmtPI9OSCMmdpWCrz0S1FXYuDaRkXellWbtTcb6VZquHGVKjdYyFkSSneCGxfTOm3iNxhN7xBdD0X6Gp+rQIwZ+NuYjTRNtpPrPE9t1xnnsFIVzOyaAYne/Kk+QIlwn0e/fIpZRU/Z1slIAb4+v51/vfwwAb1EJNI+1u2dxUQoQ1MZfXW4dc7KNCxHpOj6HwAAAA=",
++  "/photos/TBS_7202.webp": "data:image/webp;base64,UklGRnoBAABXRUJQVlA4IG4BAAAQCACdASokABwAPrlOoUqnJCMhqqwA4BcJYgCpJ8mhG5/8uwb5tUnpJIX4Qd81/73Ysg3smkz09Flt6eLPZ2sptdcRS3guD5KAAPyOYr+xpesN+NlJYYdEhpSA9C7xntzQcyiLf4JNZFOnizGKlKmpfST+6qhJnUp+tYqHjWxC6ZxLK6Z/YU1E8pn2f5VLM6V27Hssjtx5h+3nmWTKLS/5umm5/CymEIaxK9LeKbGnlZNxAnpJHVhlsx0dW5PKYOF8CQuLbfMOBMNed15DrmqfSuVW3p7W6MbQH4Up28fLvr/FS+AgDuSHK2B/PWtfEKJn9FxT1l5KCCoW3a5kSlMQVXiLAm6aAdP66803UJEPnA1qQnWuBvAcCNnY/udTGxcaH2o8iBCMiLbB3tHM7AI4fCDV9LOrgFbWRE6EplALCK9GlViRKDg0owrwGXZIJgCDI0ecjUh+Guyb5nJqyxmBfrnVNk5QMuqz4rRiAAA=",
++  "/photos/TBS_7248.webp": "data:image/webp;base64,UklGRrABAABXRUJQVlA4IKQBAADwBwCdASokABkAPrlSnUunJKKhqqwA4BcJZgCpJBmUnjMbbtiY5EDsqm+B5FcvObL8do+ofUnJv5ed6NLK2opMHxumMd7nyIAA/tK1OWm73MBJjznUkqIXHhvbzaD/9NFUFRI3qwfTVJxkjvIY1JWIdDAYiHTt3Z4Me9Vwj8FdVzvYeXrGTd3hAUaBgsglQ1X5LyYUJwFzg+D+P4S9tGrEAm65VwQW5J2jBPMkFjxmQidZNb2Wyc+iHMQqJGvUfNDhQb7n+1upG6aM+Bk39h3XkAy3+w2OPExAZf5ZvIopPPWfxIAxMu2WAcKvjtUS7HOOYA1ZRnS89j9Gh9vZtX43xU3hrRiEDW2zYrv1UA1o/cha4V+vJhUktO77UzXsAAreNUfFkpFdqz6KAqcfQnBwOEXKGTxo/zGvxuj8rTLjZ1R3avN1dIYpCkpas1kJJYjtAfj59dYpXiCL4oJ97cyM4zbno4GnCGJZdN1o+Y+dx6p48XmrrmYcV2k7hh94E417zo2L8e/Z1h7c5ghfvOEcSd7A7rsq5RfAgpVJTQRwNIegAAA=",
++  "/photos/TBS_7409.webp": "data:image/webp;base64,UklGRtYBAABXRUJQVlA4IMoBAAAwCACdASokABgAPrlQoUynJKMiKqgA4BcJZQDL4mwKQByVO1fOh6IucOhbdEMc7+OlzGpdKsMX+6I2yHYKz3OjNEj5oYSKlTzqgAD+4SFyvdOsbVUTdJ1/q1Nd2N2TrGGypGL/4JaA/rilNpJrMk5Dp/gFLZo8xkbUxzraNDcKfDvJ8T2tzPmYvmGsARRT3CepJ+0bjhdVxKYp/2eP45w4FPIC6mhg0gB2VYnJO6OgIZZiKbKJjaIBC3Nop3txS1UvE7xv+b9w67Xzb5NL6lwc51Vgha4tXccAIklWzH0vvw/nIoj8nTFX2xsjXl0aTRPSiiP0SIss89eAL/ZzlPKJv2xu9g2fdvPxg1jUC5MJised5/V+MqxTPnfyd87Brsnc/F0ePMOc7pqYbz9yrQFnnYo+2q5TgjCCmX8V3++kvBdAmEhEuSY4vYaiR1oUA/8n7Lx5J8NOiCSc3f4/1nYWY7DERKy/m6pDwft49JUAziNBOduO/Oz43WBe3+rpaWvdxlGgcb/HYAxwCm9b02h2fCyCmi9smVWXMf4QTmXjo+I4sIvOySCnQlsNQpL/mYeUnX5mMBT4ekyuzc1zrY2RsYCx9R/uwiiAAA==",
++  "/photos/TBS_7503.webp": "data:image/webp;base64,UklGRlYBAABXRUJQVlA4IEoBAAAwBwCdASoYACQAPrlYo04nJSMiJWmY4BcJYgC7M1pGUdEBF7piYt5+3Mc26CSu33VURNb7B7qbMgQAJSdL6zUg8agA/vPXdTYMcEoWx8S/dyET7XM7x01bKue9CS8aHpd/QS/hZnAerj5SZbBB5M0WEy6Awa/g/PNnaWbGn7SMIYUppzSnXsGXTNx2SxORitO8f5JflH5lo8k4le4ghiagn3HyRHBZ7fnW3ZkPsWi4002h8Ox9WOzbNkPOrc8f9GT/gL+71bID6kKbTqiGsQvSMMfqROwadwvQpqsPe1fZ4nNU68j1BePwQZEFcfHyDTrbBeIsfFMrerWca3e3ixCghKXu3XzJtVvn+PJR8IK7FlBoxRCg589l4026OBnjOdhrAR6uRHSgGeagT5DPqWLJBH3K11cpQJ9rq5hmiGJKBIxS+stcAMdNAAA=",
++  "/photos/TBS_7557.webp": "data:image/webp;base64,UklGRsQBAABXRUJQVlA4ILgBAAAQCQCdASokABgAPrlUn0wnJKKiKrgMAOAXCWQAqScDeI5o2aDVZz4jcDWpr+DlGJnU1BgXDo/VCwkMd8nUZovUEKcq7l7nX75sdd4ehUAl2uAA/oom08ePhPV2Fths/0uym2Oq/W8zNPfZXi2zGZd5+D/5nGgSMcH9INqwBcZVzJkbcsIbX48JV69v7OPgEpRBrV8/nht9g8RBQQiHBaePQN9oldwP6KrEuZs3kWz84/xYs5HAXz1OBgeFBG4z4xqcV1Bk4/AHI8YKsGjqAaZBfEZEo0geQCJVOgDs9+WseJ3yHgMTPdFMDYdv/NVqr690WWVvN//CdKM1dm1/cN7g8QepEv9K6LbLVFmoJjLBtUFiSjOdkXl/5FpYqlDIUKlFA40ycqu+ffyxX2I56/f+CW6clSUsass8BS6qWv9rlfe1l37SrJE8geerhq+IRKF8lu/Zed5TB2nVTMeSNNfj7NR2i2eNwjbX+gI+FpM2BTiqlcqqNlAHmX24FTPetCSJwo//vWUakAo1+cpbdDoaCiJvyqcFEzqAd0Ki6pUifxEa9qER1fbTXtkxCVfRuGWGhz28apgAAA==",
++  "/photos/TBS_7649.webp": "data:image/webp;base64,UklGRsoBAABXRUJQVlA4IL4BAABQCQCdASodACQAPrlKoUonJCMhsBqqqOAXCWwAtSFBUBwAlYftOwZtkG/BjcJxIetk1qyWsPl52ZhLSQAdNiHJB3PiHSCg2Yec5Zq8TSyjqy9wQADdmvlXEUoaT+8HKj6inu4xeDkueCmPOOm/fAWbATu5lNxpQIBCucO4VDgVSXE6vii3FpclsvX3JaD3dI8j37Uxr9RZUNqjwQ9ttetuLvF10LKA98ewZJ8HmU42awhRYXqlX3JR5EmOR8h7PRB6etVNWUATtnG6iS6DKejdCwW/kstOhUBrxN6iPd4Ju9enq4+l3FYMVfEQjVs9m7upkzkj2b6lif9qZ+r7yjaEbFDFlMMM0N3eOxgS7137kBwV2n2A+PH4zKinMKhqfu6m7//H94wknWrFyLGdeo6CFgUUD/ONABb/EWmZP2/tOisWSzAW0z9cALStaYRxUBWd0NrQn3qak2tfnGq0TqgOhUT9MGweRaA5hQrjz8CrjB6KQR+9X+X/PASQ5PJY1viD4rJtlCA25806p3y6BZUf9cb/fmkI+QWF07mqOnyKnr7r3yyX8Co8rM3SWFpPEVPlRd7RnPcQpoFWu2gAAA==",
++  "/photos/TBS_7683.webp": "data:image/webp;base64,UklGRlQBAABXRUJQVlA4IEgBAADwBwCdASoZACQAPrlOoU0nI6KiKrgKAOAXCWYAtRsbPFkPZ8DnhyMJddVBvBA9uV0jlZGIs9Ri6Is2nQJO9LLhZqF/dHNjMQAA/mYHimILHdIGWWYMHGcAxa2tl4wrKbcuxMoDFgr3v92iF/7zks94f1KQOt107ZO6itWEgJX9PF7i5AKlLEkcfDW5/4Lt3jjTn2MYiIUnwTvYCnCw83+ozBIELy812Jb9rzPQ+pJWNssyApHcEnUhV+kGQ6Kqd8m1v5zk6wSN4A/FrmU8W3LFWPJssBDASXiLFY+pwbrEacI2CcpZaeNI9SFL09dM+thBtbSOrB31uiI6q3rWP66DLSR755JXh61CB/hXtyYcuERIsuFU/d0QuldIUtNLNSwzenn4XAlyBK1kpq5OjTk2tWm3mpeiysJgkqELYhEQC23tla3bwAAA",
++  "/photos/TBS_7695.webp": "data:image/webp;base64,UklGRgACAABXRUJQVlA4IPQBAACQCQCdASokABsAPrFGnUonI6KhtVv4AOAWCWwArk8y81WvHnPPEMN2ALsj9wDSTM8bw4dMO9mtY3mnbTGLEzG/TXDGxkJLtjvE5b/d37fHuBxrMoGAAP7nx7WoX6J5iUChDtfhdZ6ljb7hGChYsHUMvCTmCXOFG6U7Dftn6+kRcLB1zrpNI93e+a3liHY2zR6jQbpwfOE2d8BfnC/Pn2aYhPlkjbIXNHRoDK9+9nt5nJhDeFNz9dy4akz+8t6wY96HmBLKj4q1OU0Jou+ue3auyCvE8tBMJd0orP8gWPlX7bdBWVSYxsO2l4/A/8u/vPNHBJY2x/9glvs/f8Xcxbf5sSWPFNZHfLLyhI/OODQKi8+zUwctLIl8Bt9XSaUt/fyNBaTk/cP77XOUhcbZF05H9Fg6+05n7UL5Q40S1nXUVo80VwjPbtehLE2fgzTO0rxTNjsw+NyjNAg2gf+nRX8lPZnkxY3fselQHeKlR9JaKheNFYUrAzXUR46ooOet6xMUPXK53+KJyrJRpzM1zMCHGKph53RRiBTTmi5FEXcHb6h+7x09BsTJLwCLlAMTaMeaYrKiqCE/FQyz1DMcnHO5et4NyiGi4+mdgC7SOUjhYnB6dT8Qn91y8vBTY286dxr9jupYjtLWvdl1kOSQY6yss4wgAA==",
++  "/photos/TBS_7738.webp": "data:image/webp;base64,UklGRq4BAABXRUJQVlA4IKIBAABwCACdASokABsAPrlMnUonJCKhsBqqqOAXCWgAuzNQwCkI9sSwECYeJ/CdhKQo13Q3z3jphMudjR3wW9yaAWLSW1X46TdfzOQQb8XAAPzYqRGlQd2pGQGiEO/ZDIXaMWG4XFWeFqnfoOfXrGc+v+SlcUehfwEfNIe1LHaX8IosQrkg86IA2vhuc55+hRhpqJa/3xPFuDbOvaK6wg2DsVTCYgLrDxSOWsDqeSB8km+Nxb0NjHKzetgmBip5hGfoujUB9z/DCdKgwZ3YUfR4Ndw+gCMkPtSxx7i66kpIkoF6TIkDPZqBR3nDYMYcTwupT4oXrXUbeiXpYNV0lB0vDyQc9xNxb4sklEl3aBZhc6zXwKrUPfI/awlDFAwGk6NBM4MYoYGx7QdV1zl0bfHbNKSwG4Ro7vix6eOLnBPGgISlaNd5ghfDaJvu4Iq8THK9kQ4YnCccYi0wqA7nXJbT+Vk4UBOng+D5OSazpiX9jFvK+Piz+bzUl7sgxz4HIP1PZJcmUGJPxffSjWg2XtMRUbTLquOJSCNfls8Vl3a3wvHH/gAA",
++  "/photos/TBS_7789.webp": "data:image/webp;base64,UklGRsQBAABXRUJQVlA4ILgBAADwCACdASokABkAPrlQokynJKMiKqgA4BcJZAC7MxG0Gcttz+eQYybYrKph9Gad4gJJyhhG9hZDlTEshcm3lWo1klOJHKjBDeWpT9rS8wPSAAD+4nDK2eT2yhkPtoz8lY+31k4zNKniQhSBap2qFma24uVq9lt14PeUYcLd+JvWz+DKucviVicoWgCRUze9pY829k/+agV8gqYPQ7DVHIp7p5t4OmPA41tKGuS5TuRnGnKzDavWA5mIBo+iPGnwOxUvF5lqI+gEgPl5JfOM75qMtWw026+0vJUbUztC2pwFfLvOI4iOde5JDrmUZhHLlTcJ6BSIRWbMFjb4HZiDgF+XhO+e3uD1M4QFud2AQUUg6dtyJGOPPTt+ZQpsPueD2ZF0nY/DUT/BCaEn1EfHjc6pkMJ/y4uEI0NnEYiPNtF3Cs8jhVV8Fs0zv0Smln3XhpqxZdlYEbvWHvIK0fNu1iiUQnd1H0Mu9S2vD9KJlIYniQEK5L/aPJ/4+vnqj0WaCXb9FyRU2p2nO7hTMzGC0eCjkuyxg7jL9nMRWgYYrAsYgJrt0TW8txCB0ohnqnSwTbX4036EerOYAA==",
++  "/photos/TBS_7875.webp": "data:image/webp;base64,UklGRpQBAABXRUJQVlA4IIgBAAAQCACdASocACQAPrlGn0qnI6KhsBqqqOAXCUAWIarofPIZrVSEZFSE1guEAL6rgvwNhPl091/FORb+IzPyhl5zRrWPwOg33kMAAP7JtBDaHGzGAUABy/zO+ynj1uZa+M3uvBjHrW0LaNztDl27orxS77hNo1XMrY3VJeuAJmDkb/o8YtEvlCYe+yAPjzHYNxh7i09gwkLNTJKa89k375aisMOCKDhlveBpYX6xcL6rku5e4lxCoEFFuTPUAWIY0eJVtyM5f+gDX9Vca5ThgXErdT2Z8EIe8+BL5IWd8SKaVVLjmjIaBmXsOwg7SbZ0byhvqwHXhu2VXlMnCC12ILZuZWXZ+GBN+NXyzmsGkRGr1YVEzl740mxRbqzDMqc4lA0Pnu9HiliSfBYgWYaFzd+XcjsJEO/h7+feopD5JNqIIQCvJHA8dPjbmZGMvkA16dhJECT4jLclFOJvi4/IIeoi9smaM2gAvaxmRUve44Zw873j33Dq+OxYhPksKJj2DILTcUZm3gAAAA==",
++  "/photos/TBS_7962.webp": "data:image/webp;base64,UklGRrwBAABXRUJQVlA4ILABAABQCACdASokABcAPrlOn0snJCKhqqwA4BcJYgC7Mr5iuPdnufzs726+klX7WksDqIIbOJbQKpEQPOjdwScUH/LRCTSu5W9pp2YGzwgA/vCXZf40knEYtjLF+NHtLb5OIlLMi7bL1WGRJOgZ4iBb+j/wJnmsrbLBGszo7PIcTfOzubT7iA7gCW+fowg7xwUOTN917ZciU9+eCZbmmLvq/ze1f++uR9GEZG/MUvR9sLjVCdb6k9nIrnwbsMzY+N69p1BkGifBKKryK6pENUDRJyOiPVMUs7zVDRvU7zZrDNGTJywL60FkyocC9yIjEG3gaZidPOrMFpq0J02oqhZNwlC69hhC2T6H2edVn0btxdUOOO4ER1XyEa27C+X8aZWVFDZvlZGVZr2uDztVN1VqZDValOoy6mOzT4PkDpFi9ztGERuo490H6Y13vObiC2xv2nlw0JwXXbzHUfomtwl6+f3frqZk8lox7LV1bYtsog/Xv6hrVNl/K85IOJLHVF0ibyLuQsuSi4owEERQ6CSAgDHeqx/4UaW+nLx6lHQg7nvGc8Rq01dwclbAKVpCkhCMAAA=",
++  "/photos/TBS_8123.webp": "data:image/webp;base64,UklGRuIBAABXRUJQVlA4INYBAADwCACdASokAB4APrVKnEonJCKhtVgIAOAWiWgAtRsRvcQoc5ecUwA0rjNwf7jHVrrlEkG7RDNuxqG6kAgC/9EEBDVOjV/d968kyaEikcRwAAD+2EtitHOWCNc5PZRzBz1nC6YCN124d0qn+kmoIViYmKBI2sHGeIGPlECTR9jGuT+Pg4bAYOZ+tPOQ+MR3mWNugbBMxr1WHfsE0woBX0nRxqT9Er8ZZy7/exqhJoaCOZKYOrhuOyul1XLNJ/t6cNQp5j5O+aXkkO5ryZEZdw1d82OVBrGixbGhxjKnODjxZDM+zCHRP2B2Z68amTu73eWhujv54nerkDw2TUOvXgen31EGA8J+9/vqcsSLWXIwqDIib5md5IVUdkioSN5ljpz3f3AordmwuJ5EUqKCv821JkCq+t0iyaCXAqwdcsqw8WDmlYmVZSMeOm2QOHLWjAZjbKZMYYC5bRGwr55HFj0IoxPFYN0inrMIFS7B2IlLNfvcm9fk/dXgLprNt84pcuNZa/r8hfZu7WbsuAzrQqg0toC2hAAlkK4OBNWCbRmORYbgSEtDLfE062ZUTaIYY3cqgfQd1TlNYLMXuMBzzYbCZzmCG2qFGXLZgZFO5poWlTqvsqAAAA==",
++};
++
++export function getPhotoPreview(src: string | null | undefined): string | undefined {
++  return src ? previews[src] : undefined;
++}
++
++export function photoPlaceholder(src: string | null | undefined) {
++  const blurDataURL = getPhotoPreview(src);
++  return blurDataURL ? { placeholder: "blur" as const, blurDataURL } : {};
++}

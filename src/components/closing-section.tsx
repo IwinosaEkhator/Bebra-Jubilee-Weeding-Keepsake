@@ -1,8 +1,9 @@
 import Image from "next/image";
+import { photoPlaceholder } from "../photo-previews";
 import { photos } from "../wedding-content";
 
 function ClosingPortrait() {
-  return <div className={`final-portrait photo-frame motion-photo ${photos.closing ? "has-photo" : ""}`} data-photo="closing" data-placeholder="A final portrait of Bebra and Jubilee" role="img" aria-label={photos.closing ? "Final portrait of Bebra and Jubilee" : "Placeholder for the final portrait"}>{photos.closing && <Image src={photos.closing} alt="" fill sizes="(max-width: 760px) 100vw, 1050px" quality={85} className="optimized-photo" />}</div>;
+  return <div className={`final-portrait photo-frame motion-photo ${photos.closing ? "has-photo" : ""}`} data-photo="closing" data-placeholder="A final portrait of Bebra and Jubilee" role="img" aria-label={photos.closing ? "Final portrait of Bebra and Jubilee" : "Placeholder for the final portrait"}>{photos.closing && <Image {...photoPlaceholder(photos.closing)} src={photos.closing} alt="" fill sizes="(max-width: 760px) 100vw, 1050px" quality={85} className="optimized-photo" />}</div>;
 }
 
 function ScriptureReveal() {

@@ -57,7 +57,7 @@ const chapters = [
   { id: "dedication", label: "Forever begins" },
 ] as const;
 
-// A compact chapter index only appears after the editorial hero has passed.
+// A compact chapter index takes over when the original header leaves the viewport.
 export function ChapterNavigator() {
   const [current, setCurrent] = useState<string>("home");
   const [visible, setVisible] = useState(false);
@@ -66,6 +66,7 @@ export function ChapterNavigator() {
   const toggle = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
+    const header = document.querySelector<HTMLElement>(".site-header");
     const sections = chapters.map(({ id }) => ({ id, element: document.getElementById(id) }));
     let frame = 0;
     const update = () => {
@@ -76,7 +77,9 @@ export function ChapterNavigator() {
         if (element && element.getBoundingClientRect().top <= marker) active = id;
       }
       setCurrent(active);
-      setVisible((sections[0].element?.getBoundingClientRect().bottom ?? 0) <= marker);
+      // Start the compact index when the original header leaves the screen,
+      // rather than waiting until the visitor has almost left the hero.
+      setVisible((header?.getBoundingClientRect().bottom ?? sections[0].element?.getBoundingClientRect().bottom ?? 0) <= 0);
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
     update();

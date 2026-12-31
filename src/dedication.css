@@ -50,3 +50,9 @@
 .envelope-letter-content .dedication-signature span{display:block;margin-top:.3em;font-size:1.1em}
 .envelope-letter-content h3:focus:not(:focus-visible){outline:none}
 @media(max-width:760px){.envelope-letter-content>p:not(.eyebrow){font-size:1.15rem;line-height:1.55}.envelope-experience.is-open{padding-top:calc(var(--letter-height, 1100px) + 48px)}}
+
+/* Disable the browser's competing scroll-anchor correction only during the
+   measured envelope transition. The pocket, flap and paper stacking are unchanged. */
+html.envelope-transitioning{overflow-anchor:none}
+.envelope-letter-content h3:focus{outline:none}
+.envelope-letter-content h3:focus-visible{outline:2px solid var(--color-wine);outline-offset:6px}

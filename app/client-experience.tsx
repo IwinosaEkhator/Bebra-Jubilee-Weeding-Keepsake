@@ -5,6 +5,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 import { getViewerIndex, viewerGallery } from "../src/wedding-content";
+import { isImmediateChapterJump } from "../src/interaction-state";
 
 export default function ClientExperience() {
   useEffect(() => {
@@ -235,11 +236,10 @@ export default function ClientExperience() {
         },
         { passive: true, signal },
       );
-      document.addEventListener(
-        "pointerleave",
-        () => cursor?.classList.remove("is-active"),
-        { signal },
-      );
+      const hideCursor = () => cursor?.classList.remove("is-active");
+      document.addEventListener("pointerleave", hideCursor, { signal });
+      window.addEventListener("scroll", hideCursor, { signal, passive: true });
+      window.addEventListener("archive:open", hideCursor, { signal });
     }
 
     // Delegate so the chapter menu and later-rendered internal links share the
@@ -249,10 +249,24 @@ export default function ClientExperience() {
       const anchor = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href^="#"]') : null;
       const hash = anchor?.getAttribute("href");
       const target = hash ? hashTarget(hash) : null;
-      if (!target || !hash || !lenis) return;
+      if (!target || !hash) return;
+      const top = Math.max(0, window.scrollY + target.getBoundingClientRect().top);
+      const distance = Math.abs(top - window.scrollY);
+      // Explicit long-distance navigation should arrive at its destination,
+      // not force the visitor through the pinned archive and every intermediate
+      // photograph. Ordinary short scrolling keeps its smooth cinematic feel.
+      const immediate = isImmediateChapterJump(hash, distance, window.innerHeight, reducedMotion);
+      if (!lenis && !immediate) return; // native touch scrolling for short jumps
       event.preventDefault();
       history.replaceState(null, "", hash);
-      lenis.scrollTo(target);
+      if (lenis) lenis.scrollTo(top, { immediate });
+      else window.scrollTo({ top, behavior: "instant" });
+      if (immediate) {
+        ScrollTrigger.update();
+        // Settle numeric scrub animations at the new position, so an explicit
+        // jump never leaves a stale transformed rail momentarily in view.
+        ScrollTrigger.getAll().forEach((trigger) => trigger.getTween()?.progress(1));
+      }
     }, { signal });
     ScrollTrigger.refresh();
 

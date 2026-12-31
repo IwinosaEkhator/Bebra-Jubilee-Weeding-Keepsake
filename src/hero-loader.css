@@ -446,3 +446,12 @@ html {
 @media (min-width: 761px) {
   .hero-copy .eyebrow { display: none; }
 }
+
+/* The full-viewport art wrapper is deliberately non-interactive, but the
+   individual finished prints must be hit-testable by mouse and touch. */
+body.is-ready:not(.is-loading) .hero-art .hero-card[role="button"]{pointer-events:auto;cursor:pointer}
+.hero-copy,.hero-art-note{pointer-events:none}
+.hero-art .hero-card-one:hover{z-index:1}
+.hero-art .hero-card-two:hover{z-index:3}
+.hero-art .hero-card-three:hover{z-index:2}
+.hero-art .hero-card[role="button"]:focus-visible{outline:2px solid var(--color-wine);outline-offset:5px}
