@@ -5,7 +5,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 import { getViewerIndex, viewerGallery } from "../src/wedding-content";
-import { isImmediateChapterJump } from "../src/interaction-state";
+import { isImmediateChapterJump, shouldPushChapterHistory } from "../src/interaction-state";
 
 export default function ClientExperience() {
   useEffect(() => {
@@ -16,7 +16,6 @@ export default function ClientExperience() {
     const abort = new AbortController();
     const { signal } = abort;
     const loader = document.querySelector<HTMLElement>("#loader")!;
-    const initialHash = window.location.hash;
     const hashTarget = (hash: string) => {
       if (!hash || hash === "#") return null;
       try { return document.getElementById(decodeURIComponent(hash.slice(1))); }
@@ -44,32 +43,60 @@ export default function ClientExperience() {
       gsap.ticker.add(tick);
     }
 
+    const revealNearViewport = () => {
+      // A direct chapter jump may skip the normal enter edge of a reveal.
+      document.querySelectorAll<HTMLElement>(".reveal, .motion-reveal, .motion-photo, .chapter, .scripture-reveal, .people-section, .ceremony-afterword").forEach((element) => {
+        const bounds = element.getBoundingClientRect();
+        if (bounds.top < window.innerHeight && bounds.bottom > 0) element.classList.add("visible", "is-visible");
+      });
+    };
+    const jumpToChapter = (hash: string, immediate = false, keyboard = false) => {
+      const target = hashTarget(hash);
+      if (!target) return false;
+      const top = Math.max(0, window.scrollY + target.getBoundingClientRect().top);
+      const jump = immediate || isImmediateChapterJump(hash, Math.abs(top - window.scrollY), window.innerHeight, reducedMotion, keyboard);
+      if (lenis) lenis.scrollTo(top, { immediate: jump });
+      else window.scrollTo({ top, behavior: jump ? "instant" : "smooth" });
+      if (jump) {
+        ScrollTrigger.update();
+        ScrollTrigger.getAll().forEach((trigger) => trigger.getTween()?.progress(1));
+        revealNearViewport();
+      }
+      if (keyboard) {
+        const heading = target.querySelector<HTMLElement>("h1,h2,h3") ?? target;
+        if (!heading.hasAttribute("tabindex")) {
+          heading.setAttribute("tabindex", "-1");
+          heading.addEventListener("blur", () => heading.removeAttribute("tabindex"), { once: true, signal });
+        }
+        heading.focus({ preventScroll: true });
+      }
+      return true;
+    };
+    let revealed = false;
+    let historyFrame = 0;
+    let reducedRevealFrame = 0;
     const setProgress = (value: number) => {
       bar.style.width = `${value}%`;
       count.textContent = String(value).padStart(2, "0");
     };
     const revealPage = () => {
+      if (revealed) return;
+      revealed = true;
       setProgress(100);
       document.body.classList.remove("is-loading");
-      pageSurfaces.forEach((surface) => { surface.inert = false; });
       if (!document.body.classList.contains("modal-open")) document.body.style.overflow = "";
-      loader.classList.add("is-finished");
       document.body.classList.add("is-ready");
       lenis?.start();
       ScrollTrigger.refresh();
-      // Pinning the gallery changes document offsets after the browser's initial hash jump.
-      if (initialHash) requestAnimationFrame(() => {
-        const target = hashTarget(initialHash);
-        if (!target) return;
-        const top = window.scrollY + target.getBoundingClientRect().top;
-        if (lenis) lenis.scrollTo(top, { immediate: true });
-        else window.scrollTo({ top, behavior: "instant" });
-        ScrollTrigger.update();
-      });
+      // Re-read the live hash and settle the destination before enabling taps.
+      // A deferred initial jump could otherwise override a visitor's next action.
+      if (window.location.hash) jumpToChapter(window.location.hash, true);
+      pageSurfaces.forEach((surface) => { surface.inert = false; });
+      loader.classList.add("is-finished");
     };
     document.body.classList.add("is-loading");
     const opening = gsap.timeline({ paused: true });
-    if (reducedMotion) revealPage();
+    if (reducedMotion) reducedRevealFrame = requestAnimationFrame(revealPage);
     else {
       opening
         .call(() => loader.classList.add("is-entering"), undefined, 0.03)
@@ -210,6 +237,7 @@ export default function ClientExperience() {
       document.addEventListener(
         "pointermove",
         (event) => {
+          if (event.pointerType !== "mouse") { cursor?.classList.remove("is-active"); return; }
           x = event.clientX;
           y = event.clientY;
           if (!pending) {
@@ -242,36 +270,34 @@ export default function ClientExperience() {
       window.addEventListener("archive:open", hideCursor, { signal });
     }
 
-    // Delegate so the chapter menu and later-rendered internal links share the
-    // same behavior. Keep native modified clicks and reduced-motion navigation.
+    // Use one navigation path for the header, chapter menu and archive links.
+    // Preserve the browser's Back/Forward history rather than replacing it.
     document.addEventListener("click", (event) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const anchor = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href^="#"]') : null;
       const hash = anchor?.getAttribute("href");
-      const target = hash ? hashTarget(hash) : null;
-      if (!target || !hash) return;
-      const top = Math.max(0, window.scrollY + target.getBoundingClientRect().top);
-      const distance = Math.abs(top - window.scrollY);
-      // Explicit long-distance navigation should arrive at its destination,
-      // not force the visitor through the pinned archive and every intermediate
-      // photograph. Ordinary short scrolling keeps its smooth cinematic feel.
-      const immediate = isImmediateChapterJump(hash, distance, window.innerHeight, reducedMotion);
-      if (!lenis && !immediate) return; // native touch scrolling for short jumps
+      if (!hash || !hashTarget(hash)) return;
       event.preventDefault();
-      history.replaceState(null, "", hash);
-      if (lenis) lenis.scrollTo(top, { immediate });
-      else window.scrollTo({ top, behavior: "instant" });
-      if (immediate) {
-        ScrollTrigger.update();
-        // Settle numeric scrub animations at the new position, so an explicit
-        // jump never leaves a stale transformed rail momentarily in view.
-        ScrollTrigger.getAll().forEach((trigger) => trigger.getTween()?.progress(1));
-      }
+      if (!revealed) return;
+      cancelAnimationFrame(historyFrame);
+      if (shouldPushChapterHistory(window.location.hash, hash)) history.pushState(null, "", hash);
+      jumpToChapter(hash, false, event.detail === 0);
     }, { signal });
+    const restoreChapter = () => {
+      if (!revealed || !hashTarget(window.location.hash)) return;
+      cancelAnimationFrame(historyFrame);
+      historyFrame = requestAnimationFrame(() => jumpToChapter(window.location.hash, true));
+    };
+    // Browser traversal may send both events; schedule just one correction
+    // after native scroll restoration. A hashless entry keeps native behavior.
+    window.addEventListener("popstate", restoreChapter, { signal });
+    window.addEventListener("hashchange", restoreChapter, { signal });
     ScrollTrigger.refresh();
 
     return () => {
       abort.abort();
+      cancelAnimationFrame(historyFrame);
+      cancelAnimationFrame(reducedRevealFrame);
       pageSurfaces.forEach((surface) => { surface.inert = false; });
       marqueeObserver?.disconnect();
       opening.kill();

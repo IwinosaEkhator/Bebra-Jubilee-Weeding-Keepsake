@@ -6,7 +6,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Image from "next/image";
 import { getPhotoPreview, photoPlaceholder } from "../photo-previews";
-import { canCommitViewerLoad, getRailPosition, getViewerLayers } from "../interaction-state";
+import { canCommitViewerLoad, getRailPosition, getViewerLayers, wrapViewerIndex } from "../interaction-state";
 import { gallery, viewerGallery, getViewerIndex, type GalleryItem } from "../wedding-content";
 
 type Archive = { items: GalleryItem[]; viewerItems: GalleryItem[]; open: (index: number, source?: HTMLElement) => void };
@@ -250,7 +250,7 @@ function GalleryViewer({ active, setActive, close, origin, reducedMotion }: { ac
   const image = useRef<HTMLDivElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const priorFocus = useRef<HTMLElement | null>(null);
-  const start = useRef<{ x: number; y: number } | null>(null);
+  const start = useRef<{ id: number; x: number; y: number } | null>(null);
   const openedIndex = useRef<number | null>(null);
   const previousBodyOverflow = useRef("");
   const inertSurfaces = useRef<Array<{ element: HTMLElement; prior: boolean }>>([]);
@@ -265,15 +265,30 @@ function GalleryViewer({ active, setActive, close, origin, reducedMotion }: { ac
   };
   const [displayed, setDisplayed] = useState<number | null>(null);
   const [failedKey, setFailedKey] = useState<string | null>(null);
+  const [attempts, setAttempts] = useState<Record<string, number>>({});
   const requested = useRef<number | null>(null);
   useLayoutEffect(() => {
     requested.current = active;
     if (active !== null && openedIndex.current === null) dismissing.current = false;
   }, [active]);
   const select = (index: number) => {
-    if (dismissing.current) return;
-    setFailedKey(null);
+    if (dismissing.current || !items[index]) return;
+    if (requested.current !== index) setFailedKey(null);
+    // Update before the next React render so rapid input can advance from the
+    // most recently requested photograph, not an older rendered index.
+    requested.current = index;
     setActive(index);
+  };
+  const step = (delta: number) => {
+    const index = requested.current ?? active;
+    if (index !== null) select(wrapViewerIndex(index, delta, items.length));
+  };
+  const retry = () => {
+    if (active === null || dismissing.current) return;
+    const key = items[active].key;
+    setFailedKey(null);
+    setAttempts((previous) => ({ ...previous, [key]: (previous[key] ?? 0) + 1 }));
+    closeButton.current?.focus({ preventScroll: true });
   };
   useEffect(() => {
     if (active === null) return;
@@ -305,8 +320,8 @@ function GalleryViewer({ active, setActive, close, origin, reducedMotion }: { ac
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") { event.preventDefault(); closeButton.current?.click(); }
       if (dismissing.current) return;
-      if (event.key === "ArrowLeft") { event.preventDefault(); select((active - 1 + items.length) % items.length); }
-      if (event.key === "ArrowRight") { event.preventDefault(); select((active + 1) % items.length); }
+      if (event.key === "ArrowLeft") { event.preventDefault(); step(-1); }
+      if (event.key === "ArrowRight") { event.preventDefault(); step(1); }
       if (event.key === "Tab") {
         const buttons = [...(dialog.current?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
         const current = buttons.indexOf(document.activeElement as HTMLButtonElement);
@@ -325,7 +340,7 @@ function GalleryViewer({ active, setActive, close, origin, reducedMotion }: { ac
     const finish = () => {
       openedIndex.current = null;
       requested.current = null;
-      setDisplayed(null); setFailedKey(null);
+      setDisplayed(null); setFailedKey(null); setAttempts({});
       releasePage(); close();
       priorFocus.current?.focus({ preventScroll: true });
     };
@@ -347,17 +362,30 @@ function GalleryViewer({ active, setActive, close, origin, reducedMotion }: { ac
   return createPortal(<div className="archive-viewer" ref={dialog} role="dialog" aria-modal="true" aria-label="Wedding photograph viewer" onClick={(event) => { if (event.target === dialog.current) dismiss(); }}>
     <div className="archive-viewer-top"><span>B&J — THE WEDDING ARCHIVE</span><span aria-live="polite">{number(shownIndex)} / {number(items.length - 1)}</span><button ref={closeButton} type="button" onClick={dismiss} aria-label="Close photograph viewer">CLOSE ×</button></div>
     <div className="archive-viewer-stage"
-      onPointerDown={(event) => { if (event.pointerType === "touch" && !(event.target as Element).closest("button")) start.current = { x: event.clientX, y: event.clientY }; }}
-      onPointerCancel={() => { start.current = null; }}
-      onPointerUp={(event) => { if (!start.current) return; const deltaX = event.clientX - start.current.x; const deltaY = event.clientY - start.current.y; if (Math.abs(deltaX) > 55 && Math.abs(deltaX) > Math.abs(deltaY)) select((active + (deltaX < 0 ? 1 : items.length - 1)) % items.length); start.current = null; }}>
-      <button type="button" onClick={() => select((active - 1 + items.length) % items.length)} aria-label="Previous photograph">&larr;</button>
+      onPointerDown={(event) => {
+        if (event.pointerType !== "touch") return;
+        if (!event.isPrimary) { start.current = null; return; }
+        if (!(event.target as Element).closest("button")) start.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      }}
+      onPointerCancel={(event) => { if (start.current?.id === event.pointerId) start.current = null; }}
+      onPointerUp={(event) => {
+        const gesture = start.current;
+        if (!gesture || gesture.id !== event.pointerId) return;
+        start.current = null;
+        const deltaX = event.clientX - gesture.x;
+        const deltaY = event.clientY - gesture.y;
+        if (Math.abs(deltaX) > 55 && Math.abs(deltaX) > Math.abs(deltaY)) step(deltaX < 0 ? 1 : -1);
+      }}>
+      <button type="button" onClick={() => step(-1)} aria-label="Previous photograph">&larr;</button>
       <div ref={image} className={`archive-viewer-image photo-frame ${shown.src ? "has-photo" : ""}`} data-placeholder={shown.label}>
         <div className="archive-viewer-picture" role="img" aria-label={shown.alt}>
           {preview && <span className="archive-viewer-preview" aria-hidden="true" style={{ backgroundImage: `url("${preview}")` }} />}
           {layers.map((index) => {
             const layer = items[index];
             if (!layer.src) return null;
-            return <Image key={layer.key} src={layer.src} alt="" fill sizes={sizes} quality={85} loading="eager"
+            const attempt = attempts[layer.key] ?? 0;
+            return <Image key={`${layer.key}-${attempt}`} src={layer.src} alt="" fill sizes={sizes} quality={85} loading="eager"
+              unoptimized={attempt > 0}
               className={`viewer-photo ${displayed === index ? "is-loaded" : ""}`}
               onLoad={() => {
                 // Ignore a late completion from a photograph already skipped.
@@ -370,9 +398,12 @@ function GalleryViewer({ active, setActive, close, origin, reducedMotion }: { ac
               }} />;
           })}
         </div>
-        {waiting && <span className="archive-viewer-status" role="status">{failedKey === item.key ? `Photograph ${number(active)} could not load. Choose another photograph.` : `Loading photograph ${number(active)}…`}</span>}
+        {waiting && <div className="archive-viewer-status">
+          <span role="status">{failedKey === item.key ? `Photograph ${number(active)} could not load.` : `Loading photograph ${number(active)}…`}</span>
+          {failedKey === item.key && <button type="button" onClick={retry}>Retry</button>}
+        </div>}
       </div>
-      <button type="button" onClick={() => select((active + 1) % items.length)} aria-label="Next photograph">&rarr;</button>
+      <button type="button" onClick={() => step(1)} aria-label="Next photograph">&rarr;</button>
     </div>
     <p className="archive-viewer-caption"><em>{shown.label}</em><span>THE WEDDING COLLECTION</span></p>
     <GalleryThumbnails active={active} select={select} />
@@ -389,21 +420,24 @@ function CustomCursor() {
     const desktop = matchMedia("(min-width: 861px) and (min-height: 680px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)");
     const move = (event: PointerEvent) => {
       const element = cursor.current; if (!element) return;
+      if (event.pointerType !== "mouse") { element.classList.remove("is-active"); return; }
       element.style.transform = `translate3d(${event.clientX}px,${event.clientY}px,0) translate(-50%,-50%)`;
       const target = (event.target as Element)?.closest?.(".archive-photo,.archive-stack-print,.archive-track-window");
       const photo = target?.closest(".archive-photo");
       const stack = target?.closest(".archive-stack-print");
       const canDrag = desktop.matches;
-      element.textContent = photo ? "VIEW" : stack ? "OPEN" : "DRAG";
+      element.textContent = photo ? "VIEW" : stack ? ((event.target as Element)?.closest?.(".archive-stack-open") ? "VIEW" : "SELECT") : "DRAG";
       element.classList.toggle("is-active", (!!photo || !!stack || (!!target && canDrag)) && !document.body.classList.contains("modal-open"));
     };
     const hide = () => cursor.current?.classList.remove("is-active");
     window.addEventListener("pointermove", move, { passive: true });
     window.addEventListener("archive:open", hide);
+    window.addEventListener("scroll", hide, { passive: true });
     document.addEventListener("pointerleave", hide);
     return () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("archive:open", hide);
+      window.removeEventListener("scroll", hide);
       document.removeEventListener("pointerleave", hide);
     };
   }, []);
@@ -414,7 +448,13 @@ export default function LivingGallery() {
   const [active, setActive] = useState<number | null>(null);
   const [origin, setOrigin] = useState<HTMLElement | null>(null);
   const [reducedMotion, setReducedMotion] = useState(false);
-  useEffect(() => { setReducedMotion(matchMedia("(prefers-reduced-motion: reduce)").matches); }, []);
+  useEffect(() => {
+    const preference = matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReducedMotion(preference.matches);
+    update();
+    preference.addEventListener("change", update);
+    return () => preference.removeEventListener("change", update);
+  }, []);
   const open = useCallback((index: number, source?: HTMLElement) => { setOrigin(source ?? null); setActive(index); }, []);
   useEffect(() => {
     const openChapter = (event: Event) => {

@@ -13,8 +13,16 @@ export function getRailPosition(left: number, travel: number, stops: readonly nu
   return { progress, renderedLeft, current };
 }
 
-export function isImmediateChapterJump(hash: string, distance: number, viewportHeight: number, reducedMotion: boolean) {
-  return reducedMotion || hash === "#archive-after" || distance > viewportHeight * 2.5;
+export function isImmediateChapterJump(hash: string, distance: number, viewportHeight: number, reducedMotion: boolean, keyboard = false) {
+  return reducedMotion || keyboard || hash === "#archive-after" || hash === "#archive-collection" || distance > viewportHeight * 2.5;
+}
+
+export function shouldPushChapterHistory(currentHash: string, nextHash: string) {
+  return nextHash.startsWith("#") && nextHash.length > 1 && currentHash !== nextHash;
+}
+
+export function wrapViewerIndex(index: number, delta: number, count: number) {
+  return count > 0 ? ((index + delta) % count + count) % count : 0;
 }
 
 export function getViewerLayers(active: number, displayed: number | null): number[] {

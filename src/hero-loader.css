@@ -455,3 +455,29 @@ body.is-ready:not(.is-loading) .hero-art .hero-card[role="button"]{pointer-event
 .hero-art .hero-card-two:hover{z-index:3}
 .hero-art .hero-card-three:hover{z-index:2}
 .hero-art .hero-card[role="button"]:focus-visible{outline:2px solid var(--color-wine);outline-offset:5px}
+
+/* Phase 14 — no competing desktop menu at intermediate tablet widths. */
+@media(max-width:760px){.site-header .desktop-navigation{display:none}}
+/* Keep the loader-to-hero geometry and the ivory title backdrop unchanged.
+   The separate translate property adds only a small tactile response. */
+body.is-ready:not(.is-loading) .hero-art .hero-card[role="button"]{transition:translate .38s var(--ease-reveal),filter .3s ease;touch-action:manipulation}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+  body.is-ready:not(.is-loading) .hero-art .hero-card[role="button"]:hover{translate:0 -8px;filter:brightness(1.035)}
+}
+@media(prefers-reduced-motion:no-preference){
+  body.is-ready:not(.is-loading) .hero-art .hero-card[role="button"]:active{translate:0 2px}
+}
+@media(prefers-reduced-motion:reduce){
+  body.is-ready:not(.is-loading) .hero-art .hero-card[role="button"]{transition:none}
+}
+/* Small or landscape phone screens need enough vertical room for both names,
+   the photographs and the scroll cue. Keep the prints aligned to the loader's
+   viewport height even when the hero needs extra room. */
+@media(max-width:760px) and (max-height:740px){
+  .hero{min-height:680px}
+  .hero-art{bottom:auto;height:100svh}
+  .hero-copy{margin-top:clamp(300px,48vh,355px);padding-bottom:74px}
+}
+@media(max-width:360px) and (max-height:740px){
+  .hero-card,.loader-card{top:34%;height:clamp(180px,38vh,245px)}
+}

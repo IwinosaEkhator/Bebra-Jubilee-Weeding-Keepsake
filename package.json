@@ -7,7 +7,8 @@
     "legacy": "node server.mjs",
     "build": "next build --webpack",
     "start": "next start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:interactions": "node --test tests/interaction-state.test.mjs"
   },
   "dependencies": {
     "gsap": "^3.14.0",

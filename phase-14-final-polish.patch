@@ -1,0 +1,626 @@
+diff --git a/app/client-experience.tsx b/app/client-experience.tsx
+index 57c297c..6a1abc0 100644
+--- a/app/client-experience.tsx
++++ b/app/client-experience.tsx
+@@ -5,7 +5,7 @@ import gsap from "gsap";
+ import { ScrollTrigger } from "gsap/ScrollTrigger";
+ import Lenis from "lenis";
+ import { getViewerIndex, viewerGallery } from "../src/wedding-content";
+-import { isImmediateChapterJump } from "../src/interaction-state";
++import { isImmediateChapterJump, shouldPushChapterHistory } from "../src/interaction-state";
+ 
+ export default function ClientExperience() {
+   useEffect(() => {
+@@ -16,7 +16,6 @@ export default function ClientExperience() {
+     const abort = new AbortController();
+     const { signal } = abort;
+     const loader = document.querySelector<HTMLElement>("#loader")!;
+-    const initialHash = window.location.hash;
+     const hashTarget = (hash: string) => {
+       if (!hash || hash === "#") return null;
+       try { return document.getElementById(decodeURIComponent(hash.slice(1))); }
+@@ -44,32 +43,60 @@ export default function ClientExperience() {
+       gsap.ticker.add(tick);
+     }
+ 
++    const revealNearViewport = () => {
++      // A direct chapter jump may skip the normal enter edge of a reveal.
++      document.querySelectorAll<HTMLElement>(".reveal, .motion-reveal, .motion-photo, .chapter, .scripture-reveal, .people-section, .ceremony-afterword").forEach((element) => {
++        const bounds = element.getBoundingClientRect();
++        if (bounds.top < window.innerHeight && bounds.bottom > 0) element.classList.add("visible", "is-visible");
++      });
++    };
++    const jumpToChapter = (hash: string, immediate = false, keyboard = false) => {
++      const target = hashTarget(hash);
++      if (!target) return false;
++      const top = Math.max(0, window.scrollY + target.getBoundingClientRect().top);
++      const jump = immediate || isImmediateChapterJump(hash, Math.abs(top - window.scrollY), window.innerHeight, reducedMotion, keyboard);
++      if (lenis) lenis.scrollTo(top, { immediate: jump });
++      else window.scrollTo({ top, behavior: jump ? "instant" : "smooth" });
++      if (jump) {
++        ScrollTrigger.update();
++        ScrollTrigger.getAll().forEach((trigger) => trigger.getTween()?.progress(1));
++        revealNearViewport();
++      }
++      if (keyboard) {
++        const heading = target.querySelector<HTMLElement>("h1,h2,h3") ?? target;
++        if (!heading.hasAttribute("tabindex")) {
++          heading.setAttribute("tabindex", "-1");
++          heading.addEventListener("blur", () => heading.removeAttribute("tabindex"), { once: true, signal });
++        }
++        heading.focus({ preventScroll: true });
++      }
++      return true;
++    };
++    let revealed = false;
++    let historyFrame = 0;
++    let reducedRevealFrame = 0;
+     const setProgress = (value: number) => {
+       bar.style.width = `${value}%`;
+       count.textContent = String(value).padStart(2, "0");
+     };
+     const revealPage = () => {
++      if (revealed) return;
++      revealed = true;
+       setProgress(100);
+       document.body.classList.remove("is-loading");
+-      pageSurfaces.forEach((surface) => { surface.inert = false; });
+       if (!document.body.classList.contains("modal-open")) document.body.style.overflow = "";
+-      loader.classList.add("is-finished");
+       document.body.classList.add("is-ready");
+       lenis?.start();
+       ScrollTrigger.refresh();
+-      // Pinning the gallery changes document offsets after the browser's initial hash jump.
+-      if (initialHash) requestAnimationFrame(() => {
+-        const target = hashTarget(initialHash);
+-        if (!target) return;
+-        const top = window.scrollY + target.getBoundingClientRect().top;
+-        if (lenis) lenis.scrollTo(top, { immediate: true });
+-        else window.scrollTo({ top, behavior: "instant" });
+-        ScrollTrigger.update();
+-      });
++      // Re-read the live hash and settle the destination before enabling taps.
++      // A deferred initial jump could otherwise override a visitor's next action.
++      if (window.location.hash) jumpToChapter(window.location.hash, true);
++      pageSurfaces.forEach((surface) => { surface.inert = false; });
++      loader.classList.add("is-finished");
+     };
+     document.body.classList.add("is-loading");
+     const opening = gsap.timeline({ paused: true });
+-    if (reducedMotion) revealPage();
++    if (reducedMotion) reducedRevealFrame = requestAnimationFrame(revealPage);
+     else {
+       opening
+         .call(() => loader.classList.add("is-entering"), undefined, 0.03)
+@@ -210,6 +237,7 @@ export default function ClientExperience() {
+       document.addEventListener(
+         "pointermove",
+         (event) => {
++          if (event.pointerType !== "mouse") { cursor?.classList.remove("is-active"); return; }
+           x = event.clientX;
+           y = event.clientY;
+           if (!pending) {
+@@ -242,36 +270,34 @@ export default function ClientExperience() {
+       window.addEventListener("archive:open", hideCursor, { signal });
+     }
+ 
+-    // Delegate so the chapter menu and later-rendered internal links share the
+-    // same behavior. Keep native modified clicks and reduced-motion navigation.
++    // Use one navigation path for the header, chapter menu and archive links.
++    // Preserve the browser's Back/Forward history rather than replacing it.
+     document.addEventListener("click", (event) => {
+       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+       const anchor = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href^="#"]') : null;
+       const hash = anchor?.getAttribute("href");
+-      const target = hash ? hashTarget(hash) : null;
+-      if (!target || !hash) return;
+-      const top = Math.max(0, window.scrollY + target.getBoundingClientRect().top);
+-      const distance = Math.abs(top - window.scrollY);
+-      // Explicit long-distance navigation should arrive at its destination,
+-      // not force the visitor through the pinned archive and every intermediate
+-      // photograph. Ordinary short scrolling keeps its smooth cinematic feel.
+-      const immediate = isImmediateChapterJump(hash, distance, window.innerHeight, reducedMotion);
+-      if (!lenis && !immediate) return; // native touch scrolling for short jumps
++      if (!hash || !hashTarget(hash)) return;
+       event.preventDefault();
+-      history.replaceState(null, "", hash);
+-      if (lenis) lenis.scrollTo(top, { immediate });
+-      else window.scrollTo({ top, behavior: "instant" });
+-      if (immediate) {
+-        ScrollTrigger.update();
+-        // Settle numeric scrub animations at the new position, so an explicit
+-        // jump never leaves a stale transformed rail momentarily in view.
+-        ScrollTrigger.getAll().forEach((trigger) => trigger.getTween()?.progress(1));
+-      }
++      if (!revealed) return;
++      cancelAnimationFrame(historyFrame);
++      if (shouldPushChapterHistory(window.location.hash, hash)) history.pushState(null, "", hash);
++      jumpToChapter(hash, false, event.detail === 0);
+     }, { signal });
++    const restoreChapter = () => {
++      if (!revealed || !hashTarget(window.location.hash)) return;
++      cancelAnimationFrame(historyFrame);
++      historyFrame = requestAnimationFrame(() => jumpToChapter(window.location.hash, true));
++    };
++    // Browser traversal may send both events; schedule just one correction
++    // after native scroll restoration. A hashless entry keeps native behavior.
++    window.addEventListener("popstate", restoreChapter, { signal });
++    window.addEventListener("hashchange", restoreChapter, { signal });
+     ScrollTrigger.refresh();
+ 
+     return () => {
+       abort.abort();
++      cancelAnimationFrame(historyFrame);
++      cancelAnimationFrame(reducedRevealFrame);
+       pageSurfaces.forEach((surface) => { surface.inert = false; });
+       marqueeObserver?.disconnect();
+       opening.kill();
+diff --git a/docs/phase-14-qa.md b/docs/phase-14-qa.md
+new file mode 100644
+index 0000000..9efe29e
+--- /dev/null
++++ b/docs/phase-14-qa.md
+@@ -0,0 +1,26 @@
++# Phase 14 — experience stabilization and final polish
++
++Run the following from the project root:
++
++```sh
++npm run test:interactions
++npm run typecheck
++npm run build
++npm run dev
++```
++
++The interaction tests exercise pure calculations and the curated image data.
++They are not a substitute for testing the actual browser rendering.
++
++## Visual and interaction sign-off
++
++- **Desktop (Chrome/Edge, Firefox, Safari):** complete the photographic opening; ensure the three hero prints open their corresponding photos when clicked. Hover each print; the names and their soft ivory backdrop should remain unchanged.
++- **Navigation:** use Gallery, Browse the photographs, Continue the story, With love and the chapter index. Confirm that the destination is visible without travelling through every intermediate chapter. Reload a deep link, then use browser Back/Forward after multiple chapter jumps. Keyboard activation should focus the destination's heading.
++- **Gallery:** advance three prints rapidly, drag the rail, scroll naturally, and return to the first/last print. The position counter, progress indicator and View all starting photo must follow the displayed rail position.
++- **Photo viewer:** open a chapter photo, traverse it using the arrows, keyboard, and thumbnail strip. Under network throttling, the blurred preview or last decoded photo must remain visible. Simulate a failed image request, then use Retry. Close and check focus returns to the triggering print.
++- **Phones/tablets:** check 320x568, 375x667, 390x844, 768x1024 and landscape orientation. Only one header navigation should be visible. The names and scroll cue should not overlap; thumbnails should pan independently of the full image swipe; the viewer's previous/next and close controls should remain reachable.
++- **Reduced motion:** enable the operating system/browser preference and reload. Check direct chapter navigation, native horizontal gallery scrolling, visible photos, and the normal mouse cursor. Ensure the UI is still usable when the preference changes with the viewer open.
++- **Dedication:** with the separate Phase 13 envelope retraction patch applied, open, close, and reverse the letter rapidly on desktop and mobile. The paper should remain behind the triangular pocket, never protrude beneath the envelope, and be completely readable when extracted. Verify scroll position and keyboard focus.
++- **Launch:** repeat the key checks on the deployed build, including Safari on iPhone and an Android browser. Do not mark platform-specific checks as passed until actually tested.
++
++No new wedding images, captions, text, theme colors, or loader design changes are required by this phase.
+diff --git a/package.json b/package.json
+index 910a38f..7ce7147 100644
+--- a/package.json
++++ b/package.json
+@@ -7,7 +7,8 @@
+     "legacy": "node server.mjs",
+     "build": "next build --webpack",
+     "start": "next start",
+-    "typecheck": "tsc --noEmit"
++    "typecheck": "tsc --noEmit",
++    "test:interactions": "node --test tests/interaction-state.test.mjs"
+   },
+   "dependencies": {
+     "gsap": "^3.14.0",
+diff --git a/src/chapters.css b/src/chapters.css
+index 7aa8b58..698cfcf 100644
+--- a/src/chapters.css
++++ b/src/chapters.css
+@@ -629,10 +629,10 @@ footer a {
+   opacity: 1;
+   scale: 1;
+ }
+-@media (hover: hover) and (pointer: fine) {
+-  body:has(.photo-cursor) .gallery-card,
+-  body:has(.photo-cursor) .intro .photo-stack .photo-printed,
+-  body:has(.photo-cursor) .chapter-joy .photo-stack .photo-printed {
++@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
++  body:has(.photo-cursor.is-active) .gallery-card,
++  body:has(.photo-cursor.is-active) .intro .photo-stack .photo-printed,
++  body:has(.photo-cursor.is-active) .chapter-joy .photo-stack .photo-printed {
+     cursor: none;
+   }
+ }
+diff --git a/src/components/living-gallery.tsx b/src/components/living-gallery.tsx
+index 2903530..ac7fdd5 100644
+--- a/src/components/living-gallery.tsx
++++ b/src/components/living-gallery.tsx
+@@ -6,7 +6,7 @@ import gsap from "gsap";
+ import { ScrollTrigger } from "gsap/ScrollTrigger";
+ import Image from "next/image";
+ import { getPhotoPreview, photoPlaceholder } from "../photo-previews";
+-import { canCommitViewerLoad, getRailPosition, getViewerLayers } from "../interaction-state";
++import { canCommitViewerLoad, getRailPosition, getViewerLayers, wrapViewerIndex } from "../interaction-state";
+ import { gallery, viewerGallery, getViewerIndex, type GalleryItem } from "../wedding-content";
+ 
+ type Archive = { items: GalleryItem[]; viewerItems: GalleryItem[]; open: (index: number, source?: HTMLElement) => void };
+@@ -250,7 +250,7 @@ function GalleryViewer({ active, setActive, close, origin, reducedMotion }: { ac
+   const image = useRef<HTMLDivElement>(null);
+   const closeButton = useRef<HTMLButtonElement>(null);
+   const priorFocus = useRef<HTMLElement | null>(null);
+-  const start = useRef<{ x: number; y: number } | null>(null);
++  const start = useRef<{ id: number; x: number; y: number } | null>(null);
+   const openedIndex = useRef<number | null>(null);
+   const previousBodyOverflow = useRef("");
+   const inertSurfaces = useRef<Array<{ element: HTMLElement; prior: boolean }>>([]);
+@@ -265,16 +265,31 @@ function GalleryViewer({ active, setActive, close, origin, reducedMotion }: { ac
+   };
+   const [displayed, setDisplayed] = useState<number | null>(null);
+   const [failedKey, setFailedKey] = useState<string | null>(null);
++  const [attempts, setAttempts] = useState<Record<string, number>>({});
+   const requested = useRef<number | null>(null);
+   useLayoutEffect(() => {
+     requested.current = active;
+     if (active !== null && openedIndex.current === null) dismissing.current = false;
+   }, [active]);
+   const select = (index: number) => {
+-    if (dismissing.current) return;
+-    setFailedKey(null);
++    if (dismissing.current || !items[index]) return;
++    if (requested.current !== index) setFailedKey(null);
++    // Update before the next React render so rapid input can advance from the
++    // most recently requested photograph, not an older rendered index.
++    requested.current = index;
+     setActive(index);
+   };
++  const step = (delta: number) => {
++    const index = requested.current ?? active;
++    if (index !== null) select(wrapViewerIndex(index, delta, items.length));
++  };
++  const retry = () => {
++    if (active === null || dismissing.current) return;
++    const key = items[active].key;
++    setFailedKey(null);
++    setAttempts((previous) => ({ ...previous, [key]: (previous[key] ?? 0) + 1 }));
++    closeButton.current?.focus({ preventScroll: true });
++  };
+   useEffect(() => {
+     if (active === null) return;
+     if (openedIndex.current === null) {
+@@ -305,8 +320,8 @@ function GalleryViewer({ active, setActive, close, origin, reducedMotion }: { ac
+     const onKey = (event: KeyboardEvent) => {
+       if (event.key === "Escape") { event.preventDefault(); closeButton.current?.click(); }
+       if (dismissing.current) return;
+-      if (event.key === "ArrowLeft") { event.preventDefault(); select((active - 1 + items.length) % items.length); }
+-      if (event.key === "ArrowRight") { event.preventDefault(); select((active + 1) % items.length); }
++      if (event.key === "ArrowLeft") { event.preventDefault(); step(-1); }
++      if (event.key === "ArrowRight") { event.preventDefault(); step(1); }
+       if (event.key === "Tab") {
+         const buttons = [...(dialog.current?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
+         const current = buttons.indexOf(document.activeElement as HTMLButtonElement);
+@@ -325,7 +340,7 @@ function GalleryViewer({ active, setActive, close, origin, reducedMotion }: { ac
+     const finish = () => {
+       openedIndex.current = null;
+       requested.current = null;
+-      setDisplayed(null); setFailedKey(null);
++      setDisplayed(null); setFailedKey(null); setAttempts({});
+       releasePage(); close();
+       priorFocus.current?.focus({ preventScroll: true });
+     };
+@@ -347,17 +362,30 @@ function GalleryViewer({ active, setActive, close, origin, reducedMotion }: { ac
+   return createPortal(<div className="archive-viewer" ref={dialog} role="dialog" aria-modal="true" aria-label="Wedding photograph viewer" onClick={(event) => { if (event.target === dialog.current) dismiss(); }}>
+     <div className="archive-viewer-top"><span>B&J — THE WEDDING ARCHIVE</span><span aria-live="polite">{number(shownIndex)} / {number(items.length - 1)}</span><button ref={closeButton} type="button" onClick={dismiss} aria-label="Close photograph viewer">CLOSE ×</button></div>
+     <div className="archive-viewer-stage"
+-      onPointerDown={(event) => { if (event.pointerType === "touch" && !(event.target as Element).closest("button")) start.current = { x: event.clientX, y: event.clientY }; }}
+-      onPointerCancel={() => { start.current = null; }}
+-      onPointerUp={(event) => { if (!start.current) return; const deltaX = event.clientX - start.current.x; const deltaY = event.clientY - start.current.y; if (Math.abs(deltaX) > 55 && Math.abs(deltaX) > Math.abs(deltaY)) select((active + (deltaX < 0 ? 1 : items.length - 1)) % items.length); start.current = null; }}>
+-      <button type="button" onClick={() => select((active - 1 + items.length) % items.length)} aria-label="Previous photograph">&larr;</button>
++      onPointerDown={(event) => {
++        if (event.pointerType !== "touch") return;
++        if (!event.isPrimary) { start.current = null; return; }
++        if (!(event.target as Element).closest("button")) start.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
++      }}
++      onPointerCancel={(event) => { if (start.current?.id === event.pointerId) start.current = null; }}
++      onPointerUp={(event) => {
++        const gesture = start.current;
++        if (!gesture || gesture.id !== event.pointerId) return;
++        start.current = null;
++        const deltaX = event.clientX - gesture.x;
++        const deltaY = event.clientY - gesture.y;
++        if (Math.abs(deltaX) > 55 && Math.abs(deltaX) > Math.abs(deltaY)) step(deltaX < 0 ? 1 : -1);
++      }}>
++      <button type="button" onClick={() => step(-1)} aria-label="Previous photograph">&larr;</button>
+       <div ref={image} className={`archive-viewer-image photo-frame ${shown.src ? "has-photo" : ""}`} data-placeholder={shown.label}>
+         <div className="archive-viewer-picture" role="img" aria-label={shown.alt}>
+           {preview && <span className="archive-viewer-preview" aria-hidden="true" style={{ backgroundImage: `url("${preview}")` }} />}
+           {layers.map((index) => {
+             const layer = items[index];
+             if (!layer.src) return null;
+-            return <Image key={layer.key} src={layer.src} alt="" fill sizes={sizes} quality={85} loading="eager"
++            const attempt = attempts[layer.key] ?? 0;
++            return <Image key={`${layer.key}-${attempt}`} src={layer.src} alt="" fill sizes={sizes} quality={85} loading="eager"
++              unoptimized={attempt > 0}
+               className={`viewer-photo ${displayed === index ? "is-loaded" : ""}`}
+               onLoad={() => {
+                 // Ignore a late completion from a photograph already skipped.
+@@ -370,9 +398,12 @@ function GalleryViewer({ active, setActive, close, origin, reducedMotion }: { ac
+               }} />;
+           })}
+         </div>
+-        {waiting && <span className="archive-viewer-status" role="status">{failedKey === item.key ? `Photograph ${number(active)} could not load. Choose another photograph.` : `Loading photograph ${number(active)}…`}</span>}
++        {waiting && <div className="archive-viewer-status">
++          <span role="status">{failedKey === item.key ? `Photograph ${number(active)} could not load.` : `Loading photograph ${number(active)}…`}</span>
++          {failedKey === item.key && <button type="button" onClick={retry}>Retry</button>}
++        </div>}
+       </div>
+-      <button type="button" onClick={() => select((active + 1) % items.length)} aria-label="Next photograph">&rarr;</button>
++      <button type="button" onClick={() => step(1)} aria-label="Next photograph">&rarr;</button>
+     </div>
+     <p className="archive-viewer-caption"><em>{shown.label}</em><span>THE WEDDING COLLECTION</span></p>
+     <GalleryThumbnails active={active} select={select} />
+@@ -389,21 +420,24 @@ function CustomCursor() {
+     const desktop = matchMedia("(min-width: 861px) and (min-height: 680px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)");
+     const move = (event: PointerEvent) => {
+       const element = cursor.current; if (!element) return;
++      if (event.pointerType !== "mouse") { element.classList.remove("is-active"); return; }
+       element.style.transform = `translate3d(${event.clientX}px,${event.clientY}px,0) translate(-50%,-50%)`;
+       const target = (event.target as Element)?.closest?.(".archive-photo,.archive-stack-print,.archive-track-window");
+       const photo = target?.closest(".archive-photo");
+       const stack = target?.closest(".archive-stack-print");
+       const canDrag = desktop.matches;
+-      element.textContent = photo ? "VIEW" : stack ? "OPEN" : "DRAG";
++      element.textContent = photo ? "VIEW" : stack ? ((event.target as Element)?.closest?.(".archive-stack-open") ? "VIEW" : "SELECT") : "DRAG";
+       element.classList.toggle("is-active", (!!photo || !!stack || (!!target && canDrag)) && !document.body.classList.contains("modal-open"));
+     };
+     const hide = () => cursor.current?.classList.remove("is-active");
+     window.addEventListener("pointermove", move, { passive: true });
+     window.addEventListener("archive:open", hide);
++    window.addEventListener("scroll", hide, { passive: true });
+     document.addEventListener("pointerleave", hide);
+     return () => {
+       window.removeEventListener("pointermove", move);
+       window.removeEventListener("archive:open", hide);
++      window.removeEventListener("scroll", hide);
+       document.removeEventListener("pointerleave", hide);
+     };
+   }, []);
+@@ -414,7 +448,13 @@ export default function LivingGallery() {
+   const [active, setActive] = useState<number | null>(null);
+   const [origin, setOrigin] = useState<HTMLElement | null>(null);
+   const [reducedMotion, setReducedMotion] = useState(false);
+-  useEffect(() => { setReducedMotion(matchMedia("(prefers-reduced-motion: reduce)").matches); }, []);
++  useEffect(() => {
++    const preference = matchMedia("(prefers-reduced-motion: reduce)");
++    const update = () => setReducedMotion(preference.matches);
++    update();
++    preference.addEventListener("change", update);
++    return () => preference.removeEventListener("change", update);
++  }, []);
+   const open = useCallback((index: number, source?: HTMLElement) => { setOrigin(source ?? null); setActive(index); }, []);
+   useEffect(() => {
+     const openChapter = (event: Event) => {
+diff --git a/src/components/site-navigation.tsx b/src/components/site-navigation.tsx
+index 2a4e971..f563474 100644
+--- a/src/components/site-navigation.tsx
++++ b/src/components/site-navigation.tsx
+@@ -34,7 +34,7 @@ export function SiteNavigation() {
+       {links.map(({ href, label }) => <a href={href} key={href}>{label}</a>)}
+     </nav>
+     <div className="mobile-navigation" ref={mobile}>
+-      <div className="mobile-quick-links" aria-label="Quick navigation"><a href="#story">Story</a><a href="#gallery">Gallery</a><a href="#with-love">With Love</a></div>
++      <div className="mobile-quick-links" role="navigation" aria-label="Quick navigation"><a href="#story">Story</a><a href="#gallery">Gallery</a><a href="#with-love">With Love</a></div>
+       <button type="button" className="mobile-menu-toggle" aria-expanded={open} aria-controls="mobile-menu" onClick={() => setOpen(!open)}>{open ? "Close" : "Menu"}</button>
+       <nav id="mobile-menu" className={open ? "is-open" : ""} aria-label="Mobile navigation" inert={!open}>
+         {links.map(({ href, label }) => <a href={href} key={href} onClick={() => setOpen(false)}>{label}</a>)}
+@@ -121,7 +121,7 @@ export function ChapterNavigator() {
+       <span className="chapter-jump-sr">Chapter navigation</span>
+     </button>
+     <nav id="chapter-index" className="chapter-jump-menu" data-lenis-prevent aria-label="Jump to a chapter" hidden={!open}>
+-      {chapters.map(({ id, label }) => <a key={id} href={`#${id}`} aria-current={id === current ? "location" : undefined} onClick={() => { setOpen(false); toggle.current?.focus({ preventScroll: true }); }}>{label}</a>)}
++      {chapters.map(({ id, label }) => <a key={id} href={`#${id}`} aria-current={id === current ? "location" : undefined} onClick={(event) => { setOpen(false); if (event.detail !== 0) toggle.current?.focus({ preventScroll: true }); }}>{label}</a>)}
+     </nav>
+   </div>;
+ }
+diff --git a/src/gallery.css b/src/gallery.css
+index b1b22b2..1634ed9 100644
+--- a/src/gallery.css
++++ b/src/gallery.css
+@@ -27,7 +27,7 @@
+ .archive-viewer-top{display:flex;align-items:center;gap:24px;justify-content:space-between;border-bottom:1px solid #f4f0e74a;padding-bottom:15px;font-size:.7rem;letter-spacing:.12em}.archive-viewer-top button{background:none;border:1px solid #f4f0e777;color:inherit;padding:9px 15px;cursor:pointer}
+ .archive-viewer-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:16px 0}.archive-viewer-stage>button{width:50px;height:50px;flex:none;border:1px solid #f4f0e777;background:none;border-radius:50%;color:inherit;cursor:pointer}.archive-viewer-image{width:min(70vw,1080px);height:100%;max-height:68vh;background-size:contain;background-repeat:no-repeat;background-position:center;background-color:#383731;position:relative;flex:none}.archive-viewer-caption{display:flex;justify-content:space-between;align-items:center;margin:0 0 12px;font-size:.7rem;letter-spacing:.15em}.archive-viewer-caption em{font:italic clamp(2rem,3vw,3.4rem) var(--font-display);letter-spacing:0}.archive-thumbnails{display:flex;justify-content:center;gap:12px;height:clamp(55px,9vh,90px)}.archive-thumbnails button{height:100%;width:clamp(45px,6vw,80px);padding:3px;border:1px solid transparent;background:none;opacity:.55;cursor:pointer}.archive-thumbnails button.is-current{border-color:var(--color-ivory);opacity:1}.archive-thumbnails button span{display:block;width:100%;height:100%;background-size:cover;background-position:center}
+ .archive-cursor{position:fixed;z-index:190;pointer-events:none;width:76px;height:76px;border-radius:50%;display:grid;place-items:center;background:var(--color-wine);color:var(--color-ivory);font:600 .65rem var(--font-body);letter-spacing:.12em;opacity:0;transition:opacity .2s}.archive-cursor.is-active{opacity:1}
+-@media(hover:hover) and (pointer:fine){.archive-photo,.archive-stack-select,.archive-track-window{cursor:none}}
++@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){body:has(.archive-cursor.is-active) .archive-photo,body:has(.archive-cursor.is-active) .archive-stack-select,body:has(.archive-cursor.is-active) .archive-stack-open,body:has(.archive-cursor.is-active) .archive-track-window{cursor:none}}
+ @media(max-width:860px){.archive-horizontal{height:auto;min-height:0;padding-block:75px}.archive-track-window{overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-inline:contain}.archive-track{width:max-content;padding:10px 0 40px}.archive-photo,.archive-photo:nth-child(n){width:min(72vw,400px);margin-top:0;scroll-snap-align:center}.archive-photo-art,.archive-photo:nth-child(n) .archive-photo-art{height:min(85vw,470px)}.archive-track-footer>span:last-child{display:none}.archive-progress{width:26vw}.archive-stack-print{width:46%;height:70%;left:27%;top:12%}.archive-viewer-image{width:72vw;max-height:72vh}.archive-viewer-stage{gap:6px}.archive-viewer-stage>button{width:36px;height:36px}}
+ @media(max-width:560px){.archive-intro{min-height:750px}.archive-intro .display{font-size:clamp(4rem,15vw,6rem)}.archive-intro-prints{height:85vw;min-height:300px}.archive-intro-print{border-width:5px;width:43%}.archive-intro-print-1{left:0}.archive-intro-print-2{left:29%}.archive-intro-print-3{right:0}.archive-track-heading,.archive-track-footer{font-size:.55rem}.archive-track-footer{flex-wrap:wrap}.archive-controls{margin-left:auto}.archive-stack{height:100vw;min-height:340px}.archive-stack-print{width:54%;height:74%;left:23%;padding:6px 6px 35px}.archive-stack-print-1{--stack-transform:translate(-38%,15%) rotate(-17deg)}.archive-stack-print-2{--stack-transform:translate(-16%,-8%) rotate(-6deg)}.archive-stack-print-3{--stack-transform:translate(17%,2%) rotate(8deg)}.archive-stack-print-4{--stack-transform:translate(38%,15%) rotate(17deg)}.archive-viewer{padding:14px}.archive-viewer-top{font-size:.56rem;gap:8px}.archive-viewer-stage>button{position:absolute;z-index:2;bottom:135px;left:18px}.archive-viewer-stage>button:last-child{left:auto;right:18px}.archive-viewer-image{width:100%;height:70vh;max-height:70vh}.archive-viewer-caption>span{display:none}.archive-thumbnails{height:60px}}
+ @media(max-width:560px){.archive-intro{padding-block:100px 85px;min-height:0}.archive-intro .display{margin:28px auto 48px}.archive-intro-prints{flex:none;margin:0 auto 30px}.archive-intro-copy{margin:0 auto 26px;max-width:290px}.archive-horizontal{padding-block:90px 65px}.archive-track-heading{margin-bottom:22px}.archive-track-footer{padding-top:20px}.archive-track-footer>span:first-child{max-width:150px;line-height:1.6}}
+@@ -121,3 +121,29 @@
+ .archive-viewer-status{position:absolute;z-index:3;bottom:12px;left:50%;transform:translateX(-50%);max-width:calc(100% - 24px);padding:9px 14px;background:#171613e8;color:var(--color-ivory);border:1px solid #f4f0e744;text-align:center;font:500 .7rem/1.5 var(--font-body);letter-spacing:.045em;pointer-events:none}
+ .archive-image-preloads{position:absolute;left:0;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}
+ .archive-image-preloads>span{position:relative;display:block;width:1px;height:1px}
++
++/* Phase 14 — keep horizontal thumbnail panning independent of the picture's
++   swipe handler. The dialog itself must not prohibit native horizontal pans. */
++.archive-viewer{touch-action:auto;padding-left:max(clamp(16px,3vw,40px),env(safe-area-inset-left));padding-right:max(clamp(16px,3vw,40px),env(safe-area-inset-right))}
++.archive-viewer-stage{touch-action:pan-y pinch-zoom}
++.archive-thumbnails{touch-action:pan-x pinch-zoom;overscroll-behavior-x:contain}
++.archive-stack-open{min-height:44px;min-width:44px;bottom:0;display:grid;place-items:center;padding:0 6px}
++.archive-stack-open:focus-visible,.archive-stack-select:focus-visible{outline:2px solid var(--color-wine);outline-offset:3px}
++.archive-viewer-status{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px 12px;width:max-content;pointer-events:none}
++.archive-viewer-status button{pointer-events:auto;min-height:44px;padding:4px 14px;border:1px solid currentColor;color:inherit;background:transparent;border-radius:2px;cursor:pointer}
++.archive-viewer-status button:hover{background:var(--color-ivory);color:var(--color-ink)}
++@media(max-width:560px){
++  .archive-viewer{padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
++  .archive-stack-print{padding-bottom:44px}
++  .archive-viewer-status{font-size:.65rem;padding:6px 10px}
++}
++@media(max-height:500px) and (min-width:561px){
++  .archive-viewer{padding-block:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-bottom))}
++  .archive-viewer-stage{padding-block:6px;gap:8px}
++  .archive-viewer-top{padding-bottom:5px}
++  .archive-thumbnails{height:48px}
++  .archive-viewer-caption{margin-bottom:5px}
++  .archive-viewer-caption em{font-size:1.5rem}
++  .archive-viewer-stage>button{width:44px;height:44px}
++}
++@media(prefers-reduced-motion:reduce){.archive-cursor{display:none}}
+diff --git a/src/hero-loader.css b/src/hero-loader.css
+index 7c5fd5e..f0b5722 100644
+--- a/src/hero-loader.css
++++ b/src/hero-loader.css
+@@ -455,3 +455,29 @@ body.is-ready:not(.is-loading) .hero-art .hero-card[role="button"]{pointer-event
+ .hero-art .hero-card-two:hover{z-index:3}
+ .hero-art .hero-card-three:hover{z-index:2}
+ .hero-art .hero-card[role="button"]:focus-visible{outline:2px solid var(--color-wine);outline-offset:5px}
++
++/* Phase 14 — no competing desktop menu at intermediate tablet widths. */
++@media(max-width:760px){.site-header .desktop-navigation{display:none}}
++/* Keep the loader-to-hero geometry and the ivory title backdrop unchanged.
++   The separate translate property adds only a small tactile response. */
++body.is-ready:not(.is-loading) .hero-art .hero-card[role="button"]{transition:translate .38s var(--ease-reveal),filter .3s ease;touch-action:manipulation}
++@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
++  body.is-ready:not(.is-loading) .hero-art .hero-card[role="button"]:hover{translate:0 -8px;filter:brightness(1.035)}
++}
++@media(prefers-reduced-motion:no-preference){
++  body.is-ready:not(.is-loading) .hero-art .hero-card[role="button"]:active{translate:0 2px}
++}
++@media(prefers-reduced-motion:reduce){
++  body.is-ready:not(.is-loading) .hero-art .hero-card[role="button"]{transition:none}
++}
++/* Small or landscape phone screens need enough vertical room for both names,
++   the photographs and the scroll cue. Keep the prints aligned to the loader's
++   viewport height even when the hero needs extra room. */
++@media(max-width:760px) and (max-height:740px){
++  .hero{min-height:680px}
++  .hero-art{bottom:auto;height:100svh}
++  .hero-copy{margin-top:clamp(300px,48vh,355px);padding-bottom:74px}
++}
++@media(max-width:360px) and (max-height:740px){
++  .hero-card,.loader-card{top:34%;height:clamp(180px,38vh,245px)}
++}
+diff --git a/src/interaction-state.ts b/src/interaction-state.ts
+index 105a561..ed8a10e 100644
+--- a/src/interaction-state.ts
++++ b/src/interaction-state.ts
+@@ -13,8 +13,16 @@ export function getRailPosition(left: number, travel: number, stops: readonly nu
+   return { progress, renderedLeft, current };
+ }
+ 
+-export function isImmediateChapterJump(hash: string, distance: number, viewportHeight: number, reducedMotion: boolean) {
+-  return reducedMotion || hash === "#archive-after" || distance > viewportHeight * 2.5;
++export function isImmediateChapterJump(hash: string, distance: number, viewportHeight: number, reducedMotion: boolean, keyboard = false) {
++  return reducedMotion || keyboard || hash === "#archive-after" || hash === "#archive-collection" || distance > viewportHeight * 2.5;
++}
++
++export function shouldPushChapterHistory(currentHash: string, nextHash: string) {
++  return nextHash.startsWith("#") && nextHash.length > 1 && currentHash !== nextHash;
++}
++
++export function wrapViewerIndex(index: number, delta: number, count: number) {
++  return count > 0 ? ((index + delta) % count + count) % count : 0;
+ }
+ 
+ export function getViewerLayers(active: number, displayed: number | null): number[] {
+diff --git a/tests/interaction-state.test.mjs b/tests/interaction-state.test.mjs
+new file mode 100644
+index 0000000..55921c0
+--- /dev/null
++++ b/tests/interaction-state.test.mjs
+@@ -0,0 +1,108 @@
++import assert from "node:assert/strict";
++import { readFile } from "node:fs/promises";
++import { test } from "node:test";
++
++// Node 22.18+ runs these self-contained TS helpers directly. On older Node
++// releases supported by Next, use the project's existing TypeScript dependency.
++async function loadTs(relative) {
++  const url = new URL(relative, import.meta.url);
++  try {
++    return await import(url.href);
++  } catch (error) {
++    if (error.code !== "ERR_UNKNOWN_FILE_EXTENSION") throw error;
++    const ts = (await import("typescript")).default;
++    const { outputText } = ts.transpileModule(await readFile(url, "utf8"), {
++      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
++    });
++    return import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
++  }
++}
++
++const {
++  anchoredScrollTop, getRailPosition, isImmediateChapterJump,
++  shouldPushChapterHistory, getViewerLayers, canCommitViewerLoad, wrapViewerIndex,
++} = await loadTs("../src/interaction-state.ts");
++const { gallery, viewerGallery, photos, getViewerIndex } = await loadTs("../src/wedding-content.ts");
++const { getPhotoPreview, photoPlaceholder } = await loadTs("../src/photo-previews.ts");
++
++test("closing the letter preserves the chosen screen anchor and clamps to the top", () => {
++  assert.equal(anchoredScrollTop(5000, 275, 475), 4800);
++  assert.equal(anchoredScrollTop(5000, 725, 475), 5250);
++  assert.equal(anchoredScrollTop(100, -200, 400), 0);
++  assert.equal(anchoredScrollTop(5000, 475, 475), 5000);
++});
++
++test("rail progress, index and translation agree at both ends and within the rail", () => {
++  const stops = [0, 180, 460, 900];
++  assert.deepEqual(getRailPosition(-100, 900, stops), { progress: 0, renderedLeft: 0, current: 0 });
++  assert.deepEqual(getRailPosition(180, 900, stops), { progress: .2, renderedLeft: 180, current: 1 });
++  assert.equal(getRailPosition(520, 900, stops).current, 2);
++  assert.deepEqual(getRailPosition(1000, 900, stops), { progress: 1, renderedLeft: 900, current: 3 });
++  assert.deepEqual(getRailPosition(50, 0, [0]), { progress: 0, renderedLeft: 0, current: 0 });
++});
++
++test("gallery progress remains bounded and monotonic throughout a scroll", () => {
++  const stops = Array.from({ length: 25 }, (_, i) => i * 420);
++  const total = stops.at(-1);
++  let previous = 0;
++  for (let left = 0; left <= total; left += 7) {
++    const position = getRailPosition(left, total, stops);
++    assert(position.progress >= previous && position.progress <= 1);
++    assert(position.current >= 0 && position.current < 25);
++    assert(Math.abs(position.renderedLeft - left) < .001);
++    previous = position.progress;
++  }
++});
++
++test("explicit archive jumps, distant chapters, keyboard and reduced motion settle immediately", () => {
++  assert.equal(isImmediateChapterJump("#archive-after", 20, 900, false), true);
++  assert.equal(isImmediateChapterJump("#archive-collection", 20, 900, false), true);
++  assert.equal(isImmediateChapterJump("#story", 300, 900, false), false);
++  assert.equal(isImmediateChapterJump("#with-love", 4000, 900, false), true);
++  assert.equal(isImmediateChapterJump("#story", 300, 900, true), true);
++  assert.equal(isImmediateChapterJump("#story", 300, 900, false, true), true);
++  assert.equal(shouldPushChapterHistory("#story", "#gallery"), true);
++  assert.equal(shouldPushChapterHistory("#story", "#story"), false);
++  assert.equal(shouldPushChapterHistory("#story", "#"), false);
++});
++
++test("rapid requests retain the last decoded photo and reject stale onLoad events", () => {
++  assert.deepEqual(getViewerLayers(0, null), [0]);
++  assert.deepEqual(getViewerLayers(2, 0), [0, 2]);
++  assert.deepEqual(getViewerLayers(2, 2), [2]);
++  assert.equal(canCommitViewerLoad(2, 1, false), false);
++  assert.equal(canCommitViewerLoad(2, 2, false), true);
++  assert.equal(canCommitViewerLoad(2, 2, true), false);
++  assert.equal(canCommitViewerLoad(null, 2, false), false);
++});
++
++test("viewer stepping wraps both directions, including repeated rapid navigation", () => {
++  let current = 0;
++  for (let i = 0; i < 11; i++) current = wrapViewerIndex(current, 1, 5);
++  assert.equal(current, 1);
++  assert.equal(wrapViewerIndex(0, -1, 5), 4);
++  assert.equal(wrapViewerIndex(4, 1, 5), 0);
++  assert.equal(wrapViewerIndex(0, -12, 5), 3);
++  assert.equal(wrapViewerIndex(0, 1, 0), 0);
++});
++
++test("the curated rail remains 25 prints, with unique canonical viewer images", () => {
++  assert.equal(gallery.length, 25);
++  assert.equal(viewerGallery.length, new Set(viewerGallery.map((item) => item.src)).size);
++  assert.equal(viewerGallery.length, new Set(viewerGallery.map((item) => item.key)).size);
++  for (const item of gallery) assert.equal(viewerGallery[getViewerIndex(item.key)].src, item.src);
++  // The closing portrait is intentionally decorative, rather than a viewer button.
++  for (const [alias, src] of Object.entries(photos)) {
++    if (alias !== "closing") assert.equal(viewerGallery[getViewerIndex(alias)]?.src, src, alias);
++  }
++  assert.equal(getViewerIndex("missing-image"), -1);
++});
++
++test("every visible wedding photo has a bundled preview and every fallback is safe", () => {
++  for (const src of new Set([...Object.values(photos), ...viewerGallery.map((item) => item.src)])) {
++    assert.match(getPhotoPreview(src) ?? "", /^data:image\/webp;base64,/, String(src));
++    assert.equal(photoPlaceholder(src).placeholder, "blur");
++  }
++  assert.equal(getPhotoPreview(null), undefined);
++  assert.deepEqual(photoPlaceholder("/photos/not-present.webp"), {});
++});
