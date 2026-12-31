@@ -4,9 +4,9 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Image from "next/image";
-import { gallery, photos, type GalleryItem } from "../wedding-content";
+import { gallery, viewerGallery, getViewerIndex, type GalleryItem } from "../wedding-content";
 
-type Archive = { items: GalleryItem[]; open: (index: number, source?: HTMLElement) => void };
+type Archive = { items: GalleryItem[]; viewerItems: GalleryItem[]; open: (index: number, source?: HTMLElement) => void };
 const GalleryContext = createContext<Archive | null>(null);
 function useArchive() { const value = useContext(GalleryContext); if (!value) throw new Error("GalleryProvider required"); return value; }
 const number = (index: number) => String(index + 1).padStart(2, "0");
@@ -121,14 +121,14 @@ function PhotoStack() {
 }
 
 function GalleryThumbnails({ active, select }: { active: number; select: (index: number) => void }) {
-  const { items } = useArchive();
+  const { viewerItems: items } = useArchive();
   const strip = useRef<HTMLDivElement>(null);
   useEffect(() => { strip.current?.querySelector<HTMLElement>(".is-current")?.scrollIntoView({ block: "nearest", inline: "center" }); }, [active]);
   return <div className="archive-thumbnails" ref={strip} aria-label="Choose a photograph">{items.map((item, index) => <button key={item.key} type="button" className={index === active ? "is-current" : ""} onClick={() => select(index)} aria-label={`Photograph ${number(index)}: ${item.label}`} aria-current={index === active ? "true" : undefined}><span className={`photo-frame ${item.src ? "has-photo" : ""}`} data-placeholder={number(index)}>{item.src && <Image src={item.src} alt="" fill sizes="80px" quality={70} className="optimized-photo" />}</span></button>)}</div>;
 }
 
 function GalleryViewer({ active, setActive, close, origin, reducedMotion }: { active: number | null; setActive: (index: number) => void; close: () => void; origin: HTMLElement | null; reducedMotion: boolean }) {
-  const { items } = useArchive();
+  const { viewerItems: items } = useArchive();
   const dialog = useRef<HTMLDivElement>(null);
   const image = useRef<HTMLDivElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -214,13 +214,13 @@ export default function LivingGallery() {
   useEffect(() => {
     const openChapter = (event: Event) => {
       const detail = (event as CustomEvent<{ key: string; source: HTMLElement }>).detail;
-      const index = gallery.findIndex((item) => item.src === photos[detail.key]);
+      const index = getViewerIndex(detail.key);
       if (index >= 0) open(index, detail.source);
     };
     window.addEventListener("archive:photo", openChapter);
     return () => window.removeEventListener("archive:photo", openChapter);
   }, [open]);
-  return <GalleryContext.Provider value={{ items: gallery, open }}><section className="living-gallery" id="gallery" aria-labelledby="archive-title">
+  return <GalleryContext.Provider value={{ items: gallery, viewerItems: viewerGallery, open }}><section className="living-gallery" id="gallery" aria-labelledby="archive-title">
     <div className="archive-intro section-pad"><p className="eyebrow motion-reveal">THE WEDDING ARCHIVE - BEBRA & JUBILEE</p><h2 className="display motion-reveal" id="archive-title">Memories <em>worth keeping.</em></h2><div className="archive-intro-prints" aria-hidden="true">{gallery.slice(0, 3).map((item, index) => <span key={item.key} className={`photo-frame archive-intro-print archive-intro-print-${index + 1} ${item.src ? "has-photo" : ""}`} data-placeholder={item.label}>{item.src && <Image src={item.src} alt="" fill sizes="(max-width: 560px) 43vw, 34vw" quality={80} className="optimized-photo" />}</span>)}</div><p className="archive-intro-copy">A beautiful day, captured in little pieces of forever.</p><a href="#archive-collection" className="eyebrow">BROWSE THE PHOTOGRAPHS ↓</a></div>
     <div id="archive-collection"><HorizontalGallery /></div><PhotoStack /><GalleryViewer active={active} setActive={setActive} close={() => setActive(null)} origin={origin} reducedMotion={reducedMotion} /><CustomCursor />
   </section></GalleryContext.Provider>;

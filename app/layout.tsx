@@ -9,16 +9,17 @@ import "../src/gallery.css";
 import "../src/dedication.css";
 import "lenis/dist/lenis.css";
 
+const siteUrl = new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://bebra-jubilee-weeding-keepsake.vercel.app");
+
 export const metadata: Metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL ||
-      (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000"),
-  ),
+  metadataBase: siteUrl,
+  alternates: { canonical: "/" },
   title: "Bebra & Jubilee — A Beautiful Becoming",
   description:
-    "Two lives. One covenant. A lifetime of becoming. A wedding keepsake made with love for Bebra and Jubilee Alamene.",
+    "Two lives. One covenant. A lifetime of becoming. A wedding keepsake made with love for Pastors Bebra and Jubilee Alamene.",
   openGraph: {
     type: "website",
+    url: "/",
     title: "Bebra & Jubilee — A Beautiful Becoming",
     description: "Two lives. One covenant. A lifetime of becoming. A wedding keepsake made with love.",
     siteName: "A Beautiful Becoming",

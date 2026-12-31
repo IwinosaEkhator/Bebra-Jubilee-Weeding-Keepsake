@@ -76,3 +76,31 @@ export const gallery: GalleryItem[] = archive.map(([key, label, alt]) => ({
   alt,
   label,
 }));
+
+// Keep the editorial rail curated at 25 prints. The shared viewer also contains
+// the chapter photographs which were previously outside the archive.
+const chapterOnly = [
+  ['beforeDetail', 'The little details', 'Wedding flowers and shoes'],
+  ['covenant', 'The covenant', 'Bebra speaking to Jubilee during the ceremony'],
+  ['covenantPrayer', 'The wedding ceremony', 'The couple with the officiant during the ceremony'],
+  ['covenantRings', 'The exchange of rings', 'The exchange of wedding rings'],
+  ['togetherOne', 'Better together', 'A close portrait of Bebra and Jubilee'],
+  ['togetherTwo', 'In the garden', 'Bebra and Jubilee together in the garden'],
+  ['joyFour', 'The celebration', 'A moment from the wedding celebration'],
+  ['between', 'The moments we keep', 'A warm embrace at the wedding'],
+  ['betweenDetail', 'A little detail', 'A close wedding detail'],
+] as const;
+
+export const viewerGallery: GalleryItem[] = [...gallery];
+for (const [key, label, alt] of chapterOnly) {
+  const src = photos[key];
+  if (src && !viewerGallery.some((item) => item.src === src)) {
+    viewerGallery.push({ key, src, alt, label });
+  }
+}
+
+// Chapter aliases and archive file identifiers both resolve to one canonical image.
+export function getViewerIndex(key: string): number {
+  const src = photos[key];
+  return viewerGallery.findIndex((item) => item.key === key || (!!src && item.src === src));
+}

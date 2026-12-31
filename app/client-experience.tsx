@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
-import { gallery, photos } from "../src/wedding-content";
+import { getViewerIndex, viewerGallery } from "../src/wedding-content";
 
 export default function ClientExperience() {
   useEffect(() => {
@@ -166,60 +166,27 @@ export default function ClientExperience() {
     if (marquee && marqueeObserver) marqueeObserver.observe(marquee);
     else marquee?.classList.add("is-active");
 
-    document
-      .querySelectorAll<HTMLElement>(
-        ".intro .photo-stack .photo-printed, .chapter-joy .photo-stack .photo-printed, .chapter-together .photo-stack .photo-printed",
-      )
-      .forEach((frame, index) => {
-        frame.tabIndex = 0;
-        frame.setAttribute("role", "button");
-        frame.setAttribute(
-          "aria-label",
-          `Bring photograph ${index + 1} forward`,
-        );
-        frame.setAttribute("aria-pressed", "false");
-        const select = () => {
-          const wasSelected = frame.classList.contains("is-selected");
-          frame
-            .closest(".photo-stack")
-            ?.querySelectorAll<HTMLElement>(".photo-printed")
-            .forEach((item) => {
-              item.classList.remove("is-selected");
-              item.setAttribute("aria-pressed", "false");
-            });
-          if (!wasSelected) {
-            frame.classList.add("is-selected");
-            frame.setAttribute("aria-pressed", "true");
-          }
-        };
-        const openSharedViewer = () => {
-          const key = frame.dataset.photo;
-          if (key && photos[key])
-            window.dispatchEvent(new CustomEvent("archive:photo", { detail: { key, source: frame } }));
-          else select();
-        };
-        frame.addEventListener("click", openSharedViewer, { signal });
-        frame.addEventListener(
-          "keydown",
-          (event) => {
-            if (event.key === "Enter" || event.key === " ") {
-              event.preventDefault();
-              openSharedViewer();
-            }
-          },
-          { signal },
-        );
-      });
-
-    document.querySelectorAll<HTMLElement>(".chapter [data-photo]:not(.photo-stack .photo-printed)").forEach((frame) => {
+    // All chapter prints use the same canonical viewer, including prints outside
+    // the horizontal archive. Use a single, truthful keyboard/click interaction.
+    document.querySelectorAll<HTMLElement>(
+      ".intro .photo-stack .photo-printed[data-photo], .chapter [data-photo], .people-section [data-photo]",
+    ).forEach((frame) => {
       const key = frame.dataset.photo;
-      if (!key || !photos[key] || !gallery.some((item) => item.src === photos[key])) return;
+      if (!key) return;
+      const index = getViewerIndex(key);
+      if (index < 0) return;
+      const item = viewerGallery[index];
       frame.tabIndex = 0;
       frame.setAttribute("role", "button");
-      frame.setAttribute("aria-label", `View ${gallery.find((item) => item.src === photos[key])?.label} photograph`);
+      frame.setAttribute("aria-label", `View ${item.label} photograph`);
+      frame.removeAttribute("aria-pressed");
       const open = () => window.dispatchEvent(new CustomEvent("archive:photo", { detail: { key, source: frame } }));
       frame.addEventListener("click", open, { signal });
-      frame.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); } }, { signal });
+      frame.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        open();
+      }, { signal });
     });
 
     let cursor: HTMLElement | undefined;
@@ -250,13 +217,11 @@ export default function ClientExperience() {
           const target =
             event.target instanceof Element
               ? event.target.closest(
-                  ".gallery-card, .photo-stack .photo-printed",
+                  ".gallery-card, .photo-stack .photo-printed, .chapter [data-photo][role=button], .people-section [data-photo][role=button]",
                 )
               : null;
           if (cursor) {
-            cursor.textContent = target?.classList.contains("gallery-card")
-              ? "VIEW"
-              : "EXPLORE";
+            cursor.textContent = "VIEW";
             cursor.classList.toggle(
               "is-active",
               !!target && !document.body.classList.contains("modal-open"),

@@ -7,10 +7,10 @@ const letter = {
   salutation: "Dear Bebra & Jubilee,",
   paragraphs: [
     "Bebra, thank you for being a father, a brother, and a friend to me. Thank you for introducing me to the gospel, taking me as your own responsibility, and patiently training me. Your life and your faith have shaped mine in ways I will always carry with gratitude.",
-    "Jubilee, I may not know you as personally, but it is a joy to celebrate you and the beautiful family you and Bebra are beginning together. I pray that your home will be full of friendship, kindness, laughter, and the peace of God.",
-    "May God continue to bless you both and grant you joy and peace. May these years together be your best yet, and may your marriage bring glory to Him. I hope these photographs always bring you back to the love and prayers that surrounded this day.",
+    "Jubilee, it is a joy to celebrate you and the beautiful family you and Bebra are beginning together. I pray that your home will be full of friendship, kindness, laughter, and the peace of God.",
+    "As you both serve as pastors, may your home also be a place where you can rest, grow together, and be cared for. May God bless your marriage with joy and peace, and may these photographs bring you back to the love and prayers that surrounded this day.",
   ],
-  signature: "With love, always.",
+  signature: "With love, Iwinosa",
 };
 
 function AnimatedEnvelope() {

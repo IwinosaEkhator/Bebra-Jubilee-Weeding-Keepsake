@@ -75,9 +75,20 @@
   color: var(--color-wine);
 }
 .hero h1 {
+  position: relative;
+  isolation: isolate;
   font-size: clamp(5rem, 13vw, 13.75rem);
   white-space: nowrap;
-  text-shadow: 0 2px 26px #f4f0e7a0;
+  text-shadow: 0 1px 2px var(--color-ivory);
+}
+.hero h1::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 8% -3% 0;
+  background: linear-gradient(90deg, transparent, #f4f0e7ed 18%, #f4f0e7ed 82%, transparent);
+  filter: blur(15px);
+  pointer-events: none;
 }
 .hero .ampersand {
   color: var(--color-wine);
@@ -431,4 +442,7 @@ html {
 @media (max-width: 760px) {
   .hero-copy { margin-top: clamp(410px, 57vh, 530px); }
   .hero-copy .eyebrow { background: var(--color-ivory); display: inline-block; padding: 3px 8px; }
+}
+@media (min-width: 761px) {
+  .hero-copy .eyebrow { display: none; }
 }
