@@ -7,7 +7,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Image from "next/image";
 import { getPhotoPreview, photoPlaceholder } from "../photo-previews";
 import { canCommitViewerLoad, getRailPosition, getViewerLayers, wrapViewerIndex } from "../interaction-state";
-import { gallery, viewerGallery, getViewerIndex, type GalleryItem } from "../wedding-content";
+import { gallery, moreMemories, viewerGallery, getViewerIndex, type GalleryItem } from "../wedding-content";
 
 type Archive = { items: GalleryItem[]; viewerItems: GalleryItem[]; open: (index: number, source?: HTMLElement) => void };
 const GalleryContext = createContext<Archive | null>(null);
@@ -230,6 +230,17 @@ function PhotoStack() {
   </div><p className="archive-stack-hint">Choose a print, then open it to take a closer look.</p></div>;
 }
 
+function MoreMemories() {
+  const { open } = useArchive();
+  return <div className="archive-more section-pad" aria-labelledby="archive-more-title">
+    <div className="archive-more-heading"><p className="eyebrow">A FEW MORE MOMENTS</p><h3 className="display" id="archive-more-title">The day, <em>in little details.</em></h3></div>
+    <div className="archive-more-grid">{moreMemories.map((item, index) => <button key={item.key} type="button" className="archive-more-print" onClick={(event) => open(gallery.length + index, event.currentTarget.querySelector<HTMLElement>(".archive-more-art") ?? event.currentTarget)} aria-label={`Open ${item.label} photograph`}>
+      <span className="archive-more-art photo-frame has-photo" aria-hidden="true"><Image src={item.src!} alt="" fill sizes="(max-width: 640px) 85vw, (max-width: 1000px) 44vw, 24vw" quality={80} className="optimized-photo" /></span>
+      <span className="archive-more-caption">{item.label}</span>
+    </button>)}</div>
+  </div>;
+}
+
 function GalleryThumbnails({ active, select }: { active: number; select: (index: number) => void }) {
   const { viewerItems: items } = useArchive();
   const strip = useRef<HTMLDivElement>(null);
@@ -264,6 +275,11 @@ function GalleryViewer({ active, setActive, close, origin, reducedMotion }: { ac
     window.dispatchEvent(new Event("archive:close"));
   };
   const [displayed, setDisplayed] = useState<number | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const pinch = useRef<{ distance: number; zoom: number } | null>(null);
+  const panStart = useRef<{ x: number; y: number; offsetX: number; offsetY: number } | null>(null);
+  const lastTap = useRef(0);
   const [failedKey, setFailedKey] = useState<string | null>(null);
   const [attempts, setAttempts] = useState<Record<string, number>>({});
   const requested = useRef<number | null>(null);
@@ -274,6 +290,7 @@ function GalleryViewer({ active, setActive, close, origin, reducedMotion }: { ac
   const select = (index: number) => {
     if (dismissing.current || !items[index]) return;
     if (requested.current !== index) setFailedKey(null);
+    setZoom(1); setPan({ x: 0, y: 0 });
     // Update before the next React render so rapid input can advance from the
     // most recently requested photograph, not an older rendered index.
     requested.current = index;
@@ -322,6 +339,9 @@ function GalleryViewer({ active, setActive, close, origin, reducedMotion }: { ac
       if (dismissing.current) return;
       if (event.key === "ArrowLeft") { event.preventDefault(); step(-1); }
       if (event.key === "ArrowRight") { event.preventDefault(); step(1); }
+      if (event.key === "+" || event.key === "=") setZoom((value) => Math.min(4, value + .5));
+      if (event.key === "-") setZoom((value) => Math.max(1, value - .5));
+      if (event.key === "0") { setZoom(1); setPan({ x: 0, y: 0 }); }
       if (event.key === "Tab") {
         const buttons = [...(dialog.current?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
         const current = buttons.indexOf(document.activeElement as HTMLButtonElement);
@@ -360,7 +380,7 @@ function GalleryViewer({ active, setActive, close, origin, reducedMotion }: { ac
   const neighbours = [...new Set([(active - 1 + items.length) % items.length, (active + 1) % items.length])]
     .filter((index) => !layers.includes(index));
   return createPortal(<div className="archive-viewer" ref={dialog} role="dialog" aria-modal="true" aria-label="Wedding photograph viewer" onClick={(event) => { if (event.target === dialog.current) dismiss(); }}>
-    <div className="archive-viewer-top"><span>B&J — THE WEDDING ARCHIVE</span><span aria-live="polite">{number(shownIndex)} / {number(items.length - 1)}</span><button ref={closeButton} type="button" onClick={dismiss} aria-label="Close photograph viewer">CLOSE ×</button></div>
+    <div className="archive-viewer-top"><span>B&J — THE WEDDING ARCHIVE</span><span aria-live="polite">{number(shownIndex)} / {number(items.length - 1)}</span><div className="viewer-zoom-controls"><button type="button" onClick={() => setZoom(value => Math.max(1, value - .5))} aria-label="Zoom out">−</button><button type="button" onClick={() => setZoom(value => Math.min(4, value + .5))} aria-label="Zoom in">+</button><button type="button" onClick={() => {setZoom(1);setPan({x:0,y:0});}} aria-label="Reset zoom">Reset</button></div><button ref={closeButton} type="button" onClick={dismiss} aria-label="Close photograph viewer">CLOSE ×</button></div>
     <div className="archive-viewer-stage"
       onPointerDown={(event) => {
         if (event.pointerType !== "touch") return;
@@ -374,11 +394,11 @@ function GalleryViewer({ active, setActive, close, origin, reducedMotion }: { ac
         start.current = null;
         const deltaX = event.clientX - gesture.x;
         const deltaY = event.clientY - gesture.y;
-        if (Math.abs(deltaX) > 55 && Math.abs(deltaX) > Math.abs(deltaY)) step(deltaX < 0 ? 1 : -1);
+        if (zoom === 1 && deltaY > 90 && Math.abs(deltaY) > Math.abs(deltaX) * 1.3) dismiss(); else if (zoom === 1 && Math.abs(deltaX) > 55 && Math.abs(deltaX) > Math.abs(deltaY)) step(deltaX < 0 ? 1 : -1);
       }}>
       <button type="button" onClick={() => step(-1)} aria-label="Previous photograph">&larr;</button>
       <div ref={image} className={`archive-viewer-image photo-frame ${shown.src ? "has-photo" : ""}`} data-placeholder={shown.label}>
-        <div className="archive-viewer-picture" role="img" aria-label={shown.alt}>
+        <div className="archive-viewer-picture" role="img" aria-label={shown.alt} style={{ transform: `translate(${pan.x}px,${pan.y}px) scale(${zoom})`, touchAction: zoom > 1 ? "none" : "pan-y" }} onDoubleClick={() => { setZoom(value => value > 1 ? 1 : 2); setPan({x:0,y:0}); }} onTouchStart={event => { if (event.touches.length === 2) pinch.current = { distance: Math.hypot(event.touches[0].clientX-event.touches[1].clientX,event.touches[0].clientY-event.touches[1].clientY), zoom }; else if (event.touches.length === 1) panStart.current = {x:event.touches[0].clientX,y:event.touches[0].clientY,offsetX:pan.x,offsetY:pan.y}; }} onTouchMove={event => { if (event.touches.length === 2 && pinch.current) { event.preventDefault(); const distance=Math.hypot(event.touches[0].clientX-event.touches[1].clientX,event.touches[0].clientY-event.touches[1].clientY); setZoom(Math.max(1,Math.min(4,pinch.current.zoom*distance/pinch.current.distance))); } else if (zoom > 1 && event.touches.length === 1 && panStart.current) { event.preventDefault(); setPan({x:panStart.current.offsetX+event.touches[0].clientX-panStart.current.x,y:panStart.current.offsetY+event.touches[0].clientY-panStart.current.y}); } }} onTouchEnd={event => { pinch.current=null; panStart.current=null; if (event.changedTouches.length === 1 && event.touches.length === 0 && zoom === 1) { const now=Date.now(); if (now-lastTap.current < 300) {setZoom(2);setPan({x:0,y:0});} lastTap.current=now; } }}>
           {preview && <span className="archive-viewer-preview" aria-hidden="true" style={{ backgroundImage: `url("${preview}")` }} />}
           {layers.map((index) => {
             const layer = items[index];
@@ -467,6 +487,6 @@ export default function LivingGallery() {
   }, [open]);
   return <GalleryContext.Provider value={{ items: gallery, viewerItems: viewerGallery, open }}><section className="living-gallery" id="gallery" aria-labelledby="archive-title">
     <div className="archive-intro section-pad"><p className="eyebrow motion-reveal">THE WEDDING ARCHIVE - BEBRA & JUBILEE</p><h2 className="display motion-reveal" id="archive-title">Memories <em>worth keeping.</em></h2><div className="archive-intro-prints" aria-hidden="true">{gallery.slice(0, 3).map((item, index) => <span key={item.key} className={`photo-frame archive-intro-print archive-intro-print-${index + 1} ${item.src ? "has-photo" : ""}`} data-placeholder={item.label}>{item.src && <Image {...photoPlaceholder(item.src)} src={item.src} alt="" fill sizes="(max-width: 560px) 43vw, 34vw" quality={80} className="optimized-photo" />}</span>)}</div><p className="archive-intro-copy">A beautiful day, captured in little pieces of forever.</p><a href="#archive-collection" className="eyebrow">BROWSE THE PHOTOGRAPHS ↓</a></div>
-    <div id="archive-collection"><HorizontalGallery /></div><PhotoStack /><GalleryViewer active={active} setActive={setActive} close={() => setActive(null)} origin={origin} reducedMotion={reducedMotion} /><CustomCursor />
+    <div id="archive-collection"><HorizontalGallery /></div><PhotoStack /><MoreMemories /><GalleryViewer active={active} setActive={setActive} close={() => setActive(null)} origin={origin} reducedMotion={reducedMotion} /><CustomCursor />
   </section></GalleryContext.Provider>;
 }

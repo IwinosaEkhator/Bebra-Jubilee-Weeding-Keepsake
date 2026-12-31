@@ -82,6 +82,7 @@ export default function ClientExperience() {
     const revealPage = () => {
       if (revealed) return;
       revealed = true;
+      clearTimeout((window as Window & { __weddingLoaderFallback?: number }).__weddingLoaderFallback);
       setProgress(100);
       document.body.classList.remove("is-loading");
       if (!document.body.classList.contains("modal-open")) document.body.style.overflow = "";
@@ -295,6 +296,7 @@ export default function ClientExperience() {
     ScrollTrigger.refresh();
 
     return () => {
+      clearTimeout((window as Window & { __weddingLoaderFallback?: number }).__weddingLoaderFallback);
       abort.abort();
       cancelAnimationFrame(historyFrame);
       cancelAnimationFrame(reducedRevealFrame);

@@ -22,7 +22,7 @@ const {
   anchoredScrollTop, getRailPosition, isImmediateChapterJump,
   shouldPushChapterHistory, getViewerLayers, canCommitViewerLoad, wrapViewerIndex,
 } = await loadTs("../src/interaction-state.ts");
-const { gallery, viewerGallery, photos, getViewerIndex } = await loadTs("../src/wedding-content.ts");
+const { gallery, moreMemories, viewerGallery, photos, getViewerIndex } = await loadTs("../src/wedding-content.ts");
 const { getPhotoPreview, photoPlaceholder } = await loadTs("../src/photo-previews.ts");
 
 test("closing the letter preserves the chosen screen anchor and clamps to the top", () => {
@@ -88,6 +88,8 @@ test("viewer stepping wraps both directions, including repeated rapid navigation
 
 test("the curated rail remains 25 prints, with unique canonical viewer images", () => {
   assert.equal(gallery.length, 25);
+  assert.equal(moreMemories.length, 4);
+  for (const item of moreMemories) assert.equal(viewerGallery[getViewerIndex(item.key)]?.src, item.src);
   assert.equal(viewerGallery.length, new Set(viewerGallery.map((item) => item.src)).size);
   assert.equal(viewerGallery.length, new Set(viewerGallery.map((item) => item.key)).size);
   for (const item of gallery) assert.equal(viewerGallery[getViewerIndex(item.key)].src, item.src);

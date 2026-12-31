@@ -159,6 +159,6 @@ function AnimatedEnvelope() {
 export default function DedicationSection() {
   return <section className="dedication-section" id="with-love" aria-labelledby="dedication-title">
     <div className="dedication-transition"><p className="eyebrow motion-reveal">One last thing...</p><h2 className="display motion-reveal" id="dedication-title">With <em>Love.</em></h2><p className="motion-reveal">Because some things are worth putting into words.</p></div>
-    <div className="dedication-envelope-area"><p className="eyebrow motion-reveal">A little something from my heart</p><AnimatedEnvelope /></div>
+    <div className="dedication-envelope-area"><p className="eyebrow motion-reveal">A little something from my heart</p><AnimatedEnvelope /><noscript><div className="letter-no-script"><h3>{letter.salutation}</h3>{letter.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}<p>{letter.signature}</p></div></noscript></div>
   </section>;
 }

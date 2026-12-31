@@ -77,6 +77,15 @@ export const gallery: GalleryItem[] = archive.map(([key, label, alt]) => ({
   label,
 }));
 
+// A small companion spread from the same approved Drive collection. Keep the
+// original 25-print horizontal sequence intact and share its photograph viewer.
+export const moreMemories: GalleryItem[] = [
+  { key: 'TBS_6970', src: '/photos/TBS_6970.webp', label: 'Under the veil', alt: 'Black and white portrait of Bebra and Jubilee beneath the veil' },
+  { key: 'TBS_7340', src: '/photos/TBS_7340.webp', label: 'A moment of prayer', alt: 'Bebra and Jubilee kneeling for prayer during the ceremony' },
+  { key: 'TBS_7479', src: '/photos/TBS_7479.webp', label: 'Bebra, in purple', alt: 'Bebra smiling in purple traditional attire' },
+  { key: 'TBS_7583', src: '/photos/TBS_7583.webp', label: 'Jubilee, in purple', alt: 'Jubilee in her purple traditional attire' },
+];
+
 // Keep the editorial rail curated at 25 prints. The shared viewer also contains
 // the chapter photographs which were previously outside the archive.
 const chapterOnly = [
@@ -91,7 +100,7 @@ const chapterOnly = [
   ['betweenDetail', 'A little detail', 'A close wedding detail'],
 ] as const;
 
-export const viewerGallery: GalleryItem[] = [...gallery];
+export const viewerGallery: GalleryItem[] = [...gallery, ...moreMemories];
 for (const [key, label, alt] of chapterOnly) {
   const src = photos[key];
   if (src && !viewerGallery.some((item) => item.src === src)) {

@@ -7,10 +7,12 @@ import { ChapterHeading } from "../src/components/chapter-heading";
 import { AnimatedPhotograph } from "../src/components/animated-photograph";
 import { ChapterNavigator, SiteNavigation } from "../src/components/site-navigation";
 import { storyChapters } from "../src/wedding-content";
+import KeepsakeInterlude from "../src/components/keepsake-interlude";
 
 export default function Page() {
   return (
     <>
+      <script dangerouslySetInnerHTML={{ __html: `(function(){document.documentElement.classList.add('js-enabled');window.__weddingLoaderFallback=setTimeout(function(){document.getElementById('loader')?.classList.add('is-finished');document.body.classList.remove('is-loading');document.body.classList.add('is-ready');document.body.style.overflow='';document.querySelectorAll('header,main,footer').forEach(function(el){el.inert=false})},8000)})()` }} />
       <div className="loader" id="loader" aria-label="Opening the love story">
         <img className="loader-logo" src="/kb-monogram.png" alt="" />
         <div className="loader-stack" aria-hidden="true">
@@ -78,12 +80,6 @@ export default function Page() {
               placeholder="A memory"
             />
           </div>
-          <span className="hero-art-note hero-art-note-left">
-            01 — A moment
-          </span>
-          <span className="hero-art-note hero-art-note-right">
-            02 — A memory
-          </span>
           <div className="hero-copy">
             <p className="eyebrow reveal">Two lives · One covenant</p>
             <h1 id="hero-title">
@@ -271,6 +267,10 @@ export default function Page() {
         </section>
 
         <LivingGallery />
+
+        <p className="gallery-letter-link"><a href="#with-love">Continue to the letter ↓</a></p>
+
+        <KeepsakeInterlude />
 
         <DedicationSection />
         <ClosingSection />
