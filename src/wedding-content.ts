@@ -1,11 +1,17 @@
-// Add the couple's photographs under public/photos when they are ready.
-// Each slot retains its labelled colour study until a real image is assigned.
+// Curated from the original wedding collection; source filenames and Drive links
+// are recorded in .curation/selection.json.
 export const photos: Record<string, string | null> = {
-  heroOne: null, heroTwo: null, heroThree: null,
-  storyOne: null, storyTwo: null,
-  before: null, covenant: null, togetherOne: null, togetherTwo: null,
-  joyOne: null, joyTwo: null, joyThree: null, between: null, closing: null,
-  joyFour: null, joyFive: null, betweenDetail: null, betweenQuiet: null,
+  heroOne: '/photos/TBS_7503.webp', heroTwo: '/photos/TBS_6924.webp', heroThree: '/photos/TBS_7649.webp',
+  storyOne: '/photos/2D6A0453.webp', storyTwo: '/photos/TBS_6951.webp',
+  before: '/photos/TBS_6826.webp', beforeDetail: '/photos/TBS_6740.webp',
+  covenant: '/photos/TBS_7093.webp', covenantPrayer: '/photos/TBS_7142.webp', covenantRings: '/photos/2D6A9958.webp',
+  togetherOne: '/photos/TBS_6927.webp', togetherTwo: '/photos/TBS_6921.webp',
+  joyOne: '/photos/TBS_7695.webp', joyTwo: '/photos/2D6A0308.webp', joyThree: '/photos/TBS_7789.webp',
+  joyFour: '/photos/2D6A0641.webp', joyFive: '/photos/TBS_7875.webp',
+  between: '/photos/TBS_7153.webp', betweenDetail: '/photos/TBS_7022.webp', betweenQuiet: '/photos/TBS_7683.webp',
+  closing: '/photos/TBS_6968.webp',
+  signing: '/photos/TBS_7202.webp', blessing: '/photos/TBS_7248.webp',
+  peopleOne: '/photos/TBS_7409.webp', peopleTwo: '/photos/TBS_7557.webp', peopleThree: '/photos/TBS_7962.webp',
 };
 
 export const storyChapters = {
@@ -36,10 +42,37 @@ export const storyChapters = {
 } as const;
 
 export type GalleryItem = { src: string | null; alt: string; label: string; key: string };
-export const gallery: GalleryItem[] = [
-  { key: 'before', src: photos.before, alt: 'A moment before the wedding', label: 'Anticipation' },
-  { key: 'covenant', src: photos.covenant, alt: 'The wedding covenant', label: 'The Covenant' },
-  { key: 'togetherOne', src: photos.togetherOne, alt: 'Bebra and Jubilee together', label: 'Together' },
-  { key: 'joyOne', src: photos.joyOne, alt: 'The wedding celebration', label: 'Celebration' },
-  { key: 'between', src: photos.between, alt: 'A candid moment worth remembering', label: 'Joy' },
-];
+const archive = [
+  ['TBS_6735', 'Getting ready', 'Jubilee preparing for the day'],
+  ['TBS_6826', 'Before forever', 'Jubilee with a loved one before the ceremony'],
+  ['TBS_6877', 'The groom and his people', 'Bebra with companions outdoors'],
+  ['TBS_7089', 'The veil', 'A moment during the wedding ceremony'],
+  ['TBS_7117', 'The promise', 'Bebra and Jubilee speaking during the ceremony'],
+  ['TBS_7202', 'Making it official', 'The couple signing the wedding register'],
+  ['TBS_7248', 'A blessing', 'Family blessing the couple'],
+  ['TBS_6924', 'Close to you', 'Bebra and Jubilee together outdoors'],
+  ['TBS_6951', 'A quiet glance', 'Bebra and Jubilee sharing a quiet moment'],
+  ['TBS_6981', 'Out in the garden', 'The couple in the garden'],
+  ['2D6A0453', 'A little moment', 'The couple sharing an intimate moment'],
+  ['2D6A0547', 'Hand in hand', 'The couple walking together'],
+  ['TBS_7503', 'Dressed in purple', 'Bebra and Jubilee in traditional attire'],
+  ['TBS_7649', 'Just us', 'An intimate portrait in traditional attire'],
+  ['TBS_7683', 'Held close', 'The couple embracing'],
+  ['TBS_7409', 'The little ones', 'Children with the wedding party'],
+  ['TBS_7557', 'With her people', 'Jubilee with friends in coordinated attire'],
+  ['TBS_7962', 'Everyone together', 'A group of wedding guests celebrating'],
+  ['TBS_8123', 'An embrace', 'Jubilee embracing a loved one'],
+  ['TBS_7695', 'A joyful entrance', 'The couple surrounded by celebration'],
+  ['TBS_7738', 'In the middle of it', 'Bebra dancing among guests'],
+  ['TBS_7789', 'The dance floor', 'Bebra celebrating with guests'],
+  ['2D6A0308', 'A room full of joy', 'Guests dancing at the celebration'],
+  ['TBS_7875', 'Something sweet', 'The couple at the wedding cake'],
+  ['2D6A0250', 'The wedding cake', 'A cake decorated for the celebration'],
+] as const;
+
+export const gallery: GalleryItem[] = archive.map(([key, label, alt]) => ({
+  key,
+  src: `/photos/${key}.webp`,
+  alt,
+  label,
+}));

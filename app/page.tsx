@@ -59,7 +59,7 @@ export default function Page() {
         <section className="hero" id="home" aria-labelledby="hero-title">
           <div
             className="hero-art photo-stack"
-            aria-label="Three placeholder frames for wedding portraits"
+            aria-label="Three portraits of Bebra and Jubilee"
           >
             <PhotoPrint
               className="hero-card hero-card-one photo-frame photo-printed"
@@ -115,7 +115,7 @@ export default function Page() {
           </div>
           <div
             className="photo-composition photo-stack"
-            aria-label="Placeholders for portraits of the couple"
+            aria-label="Portraits of Bebra and Jubilee"
           >
             <PhotoPrint className="composition-image photo-frame photo-printed composition-left" photo="storyOne" placeholder="Portrait / 01" />
             <PhotoPrint className="composition-image photo-frame photo-printed composition-right" photo="storyTwo" placeholder="Portrait / 02" />
@@ -147,14 +147,14 @@ export default function Page() {
               className="before-primary"
               photo="before"
               placeholder="Before forever / portrait"
-              label="Placeholder for a preparation portrait"
+              label="Jubilee preparing for the wedding"
               speed={-55}
             />
             <AnimatedPhotograph
               className="before-detail"
-              photo="storyOne"
+              photo="beforeDetail"
               placeholder="The little details / 02"
-              label="Placeholder for a wedding detail"
+              label="Wedding flowers and shoes"
               speed={35}
             />
             <span className="before-caption">
@@ -162,6 +162,12 @@ export default function Page() {
             </span>
           </div>
         </section>
+
+        <aside className="story-pause" aria-label="A moment to pause">
+          <span className="story-pause-rule" aria-hidden="true" />
+          <p>Before the room filled with celebration, there was a promise.</p>
+          <span className="story-pause-rule" aria-hidden="true" />
+        </aside>
 
         <section
           className="chapter chapter-covenant section-pad"
@@ -182,9 +188,13 @@ export default function Page() {
             </p>
           </div>
           <div className="covenant-composition">
-            <AnimatedPhotograph className="covenant-main" photo="covenant" placeholder="The ceremony / 01" label="Placeholder for the ceremony" />
-            <AnimatedPhotograph className="covenant-detail covenant-detail-one" photo="storyOne" placeholder="A prayer / 02" label="Placeholder for a prayer moment" />
-            <AnimatedPhotograph className="covenant-detail covenant-detail-two" photo="storyTwo" placeholder="The rings / 03" label="Placeholder for the rings" />
+            <AnimatedPhotograph className="covenant-main" photo="covenant" placeholder="The ceremony / 01" label="Bebra speaking to Jubilee during the ceremony" />
+            <AnimatedPhotograph className="covenant-detail covenant-detail-one" photo="covenantPrayer" placeholder="A promise / 02" label="The couple with the officiant during the ceremony" />
+            <AnimatedPhotograph className="covenant-detail covenant-detail-two" photo="covenantRings" placeholder="The rings / 03" label="The exchange of rings" />
+          </div>
+          <div className="ceremony-afterword">
+            <figure><AnimatedPhotograph className="ceremony-afterword-photo" photo="signing" placeholder="Signing the register" label="Bebra and Jubilee signing the wedding register" /><figcaption>Signing the register</figcaption></figure>
+            <figure><AnimatedPhotograph className="ceremony-afterword-photo" photo="blessing" placeholder="A family blessing" label="Family blessing Bebra and Jubilee" /><figcaption>A blessing from family</figcaption></figure>
           </div>
           <blockquote className="scripture-reveal"><p>“Therefore what God has joined together, <em>let not man separate.</em>”</p><cite>Mark 10:9</cite></blockquote>
         </section>
@@ -201,12 +211,18 @@ export default function Page() {
           <div className="together-stage photo-stack">
             <p className="eyebrow motion-reveal">Chapter III — Two lives. One beautiful journey.</p>
             <h2 className="display together-back-title motion-reveal" id="together-title">Better <em>Together.</em></h2>
-            <AnimatedPhotograph className="together-print together-print-one" photo="togetherOne" placeholder="Together / 01" label="Placeholder for the first couple portrait" />
-            <AnimatedPhotograph className="together-print together-print-two" photo="togetherTwo" placeholder="Together / 02" label="Placeholder for the second couple portrait" />
-            <AnimatedPhotograph className="together-print together-print-three" photo="heroTwo" placeholder="Together / 03" label="Placeholder for a third couple portrait" />
+            <AnimatedPhotograph className="together-print together-print-one" photo="togetherOne" placeholder="Together / 01" label="A close portrait of Bebra and Jubilee" />
+            <AnimatedPhotograph className="together-print together-print-two" photo="togetherTwo" placeholder="Together / 02" label="Bebra and Jubilee together in the garden" />
+            <AnimatedPhotograph className="together-print together-print-three" photo="heroTwo" placeholder="Together / 03" label="An intimate portrait of the couple" />
           </div>
           <p className="together-ending motion-reveal">A moment to pause and see the beauty of this new beginning.</p>
         </section>
+
+        <aside className="story-pause story-pause-wine" aria-label="A moment to pause">
+          <span className="story-pause-rule" aria-hidden="true" />
+          <p>And then, everyone celebrated with them.</p>
+          <span className="story-pause-rule" aria-hidden="true" />
+        </aside>
 
         <section className="chapter chapter-joy section-pad" id="joy" aria-labelledby="joy-title">
           <div className="chapter-meta"><span>04 / 05</span><span>{storyChapters.joy.label}</span></div>
@@ -217,13 +233,13 @@ export default function Page() {
           </div>
           <div className="joy-photos photo-stack" aria-label="Celebration photographs">
             {storyChapters.joy.photographs.slice(0, 3).map((item, index) => (
-              <AnimatedPhotograph key={item.key} className={`joy-photo joy-photo-${index + 1}`} photo={item.key} placeholder={item.caption} label={`Placeholder for ${item.caption.toLowerCase()}`} />
+              <AnimatedPhotograph key={item.key} className={`joy-photo joy-photo-${index + 1}`} photo={item.key} placeholder={item.caption} label={item.caption} />
             ))}
           </div>
           <div className="joy-ribbon" aria-hidden="true"><span>JOY ✳ LOVE ✳ LAUGHTER ✳ JUBILEE ✳&nbsp;</span><span>JOY ✳ LOVE ✳ LAUGHTER ✳ JUBILEE ✳&nbsp;</span></div>
           <div className="joy-sequence" aria-label="More celebration memories">
             {storyChapters.joy.photographs.slice(3).map((item) => (
-              <AnimatedPhotograph key={item.key} className="joy-sequence-photo" photo={item.key} placeholder={item.caption} label={`Placeholder for ${item.caption.toLowerCase()}`} />
+              <AnimatedPhotograph key={item.key} className="joy-sequence-photo" photo={item.key} placeholder={item.caption} label={item.caption} />
             ))}
             <p className="joy-sequence-note motion-reveal">The day was full of life.<br /><em>And so were we.</em></p>
           </div>
@@ -236,12 +252,21 @@ export default function Page() {
             <h2 className="display motion-reveal" id="between-title">In Between <em>It All.</em></h2>
           </div>
           <div className="between-editorial">
-            <figure className="between-main"><AnimatedPhotograph className="between-image between-image-main" photo="between" placeholder={storyChapters.between.photographs[0].caption} label="Placeholder for a candid expression" /><figcaption>01 / The moments we keep.</figcaption></figure>
-            <div className="between-side"><p className="between-quote motion-reveal">{storyChapters.between.opening}</p><AnimatedPhotograph className="between-image between-image-detail" photo="betweenDetail" placeholder={storyChapters.between.photographs[1].caption} label="Placeholder for a wedding detail" /></div>
+            <figure className="between-main"><AnimatedPhotograph className="between-image between-image-main" photo="between" placeholder={storyChapters.between.photographs[0].caption} label="A warm embrace at the wedding" /><figcaption>01 / The moments we keep.</figcaption></figure>
+            <div className="between-side"><p className="between-quote motion-reveal">{storyChapters.between.opening}</p><AnimatedPhotograph className="between-image between-image-detail" photo="betweenDetail" placeholder={storyChapters.between.photographs[1].caption} label="A close detail of the wedding flowers" /></div>
             <p className="between-whisper motion-reveal">{storyChapters.between.middle}</p>
-            <AnimatedPhotograph className="between-image between-image-quiet" photo="betweenQuiet" placeholder={storyChapters.between.photographs[2].caption} label="Placeholder for a quiet candid moment" />
+            <AnimatedPhotograph className="between-image between-image-quiet" photo="betweenQuiet" placeholder={storyChapters.between.photographs[2].caption} label="The couple embracing" />
           </div>
           <p className="between-ending motion-reveal">{storyChapters.between.ending}</p>
+        </section>
+
+        <section className="people-section section-pad" aria-labelledby="people-title">
+          <div className="people-heading"><p className="eyebrow">The people beside them</p><h2 className="display" id="people-title">The joy was <em>shared.</em></h2><p>Family, friends, and little ones were part of the day.</p></div>
+          <div className="people-photos">
+            <figure><AnimatedPhotograph className="people-photo" photo="peopleOne" placeholder="The little ones" label="Children with the wedding party" /><figcaption>The little ones</figcaption></figure>
+            <figure><AnimatedPhotograph className="people-photo" photo="peopleTwo" placeholder="With her people" label="Jubilee with friends" /><figcaption>With her people</figcaption></figure>
+            <figure><AnimatedPhotograph className="people-photo" photo="peopleThree" placeholder="Everyone together" label="Wedding guests together" /><figcaption>Everyone together</figcaption></figure>
+          </div>
         </section>
 
         <LivingGallery />

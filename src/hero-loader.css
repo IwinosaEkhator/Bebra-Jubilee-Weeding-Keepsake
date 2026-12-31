@@ -8,6 +8,10 @@
 .site-header {
   color: var(--color-ink);
 }
+.loader-skip{position:absolute;right:clamp(20px,5vw,70px);bottom:clamp(22px,5vw,60px);z-index:20;border:1px solid currentColor;background:transparent;color:inherit;padding:12px 18px;min-height:44px;cursor:pointer;font:600 .72rem var(--font-body);letter-spacing:.08em}
+.mobile-quick-links{display:none}
+@media(max-width:760px){.mobile-navigation{display:flex!important;align-items:center;gap:12px}.mobile-quick-links{display:flex;align-items:center;gap:10px;font-size:.68rem}.mobile-quick-links a{min-height:44px;display:grid;place-items:center;white-space:nowrap}.mobile-menu-toggle{display:none!important}}
+@media(max-width:390px){.mobile-quick-links{gap:7px;font-size:.62rem}.site-header .brand span{display:none}}
 .hero-art {
   position: absolute;
   inset: 0;
@@ -423,4 +427,8 @@ html {
   .hero h1 { font-size: clamp(3.35rem, 15vw, 3.8rem); }
   .scroll-cue { left: 20px; bottom: 62px; }
   .hero-index { right: 20px; bottom: 25px; }
+}
+@media (max-width: 760px) {
+  .hero-copy { margin-top: clamp(410px, 57vh, 530px); }
+  .hero-copy .eyebrow { background: var(--color-ivory); display: inline-block; padding: 3px 8px; }
 }

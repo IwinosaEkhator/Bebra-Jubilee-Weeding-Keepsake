@@ -21,6 +21,7 @@ export function SiteNavigation() {
       {links.map(({ href, label }) => <a href={href} key={href}>{label}</a>)}
     </nav>
     <div className="mobile-navigation">
+      <div className="mobile-quick-links" aria-label="Quick navigation"><a href="#story">Story</a><a href="#gallery">Gallery</a><a href="#with-love">With Love</a></div>
       <button type="button" className="mobile-menu-toggle" aria-expanded={open} aria-controls="mobile-menu" onClick={() => setOpen(!open)}>{open ? "Close" : "Menu"}</button>
       <nav id="mobile-menu" className={open ? "is-open" : ""} aria-label="Mobile navigation" inert={!open}>
         {links.map(({ href, label }) => <a href={href} key={href} onClick={() => setOpen(false)}>{label}</a>)}

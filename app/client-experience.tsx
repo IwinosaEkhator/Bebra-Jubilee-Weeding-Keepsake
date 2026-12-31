@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
-import { gallery } from "../src/wedding-content";
+import { gallery, photos } from "../src/wedding-content";
 
 export default function ClientExperience() {
   useEffect(() => {
@@ -15,6 +15,7 @@ export default function ClientExperience() {
     const abort = new AbortController();
     const { signal } = abort;
     const loader = document.querySelector<HTMLElement>("#loader")!;
+    const initialHash = window.location.hash;
     const bar = document.querySelector<HTMLElement>("#loader-bar")!;
     const count = document.querySelector<HTMLElement>("#loader-count")!;
     const pageSurfaces = document.querySelectorAll<HTMLElement>("header, main, footer");
@@ -50,6 +51,15 @@ export default function ClientExperience() {
       document.body.classList.add("is-ready");
       lenis?.start();
       ScrollTrigger.refresh();
+      // Pinning the gallery changes document offsets after the browser's initial hash jump.
+      if (initialHash) requestAnimationFrame(() => {
+        const target = document.getElementById(decodeURIComponent(initialHash.slice(1)));
+        if (!target) return;
+        const top = window.scrollY + target.getBoundingClientRect().top;
+        if (lenis) lenis.scrollTo(top, { immediate: true });
+        else window.scrollTo({ top, behavior: "instant" });
+        ScrollTrigger.update();
+      });
     };
     document.body.classList.add("is-loading");
     const opening = gsap.timeline({ paused: true });
@@ -102,7 +112,7 @@ export default function ClientExperience() {
 
     document
       .querySelectorAll<HTMLElement>(
-        ".reveal, .motion-reveal, .motion-photo, .chapter, .scripture-reveal",
+        ".reveal, .motion-reveal, .motion-photo, .chapter, .scripture-reveal, .people-section, .ceremony-afterword",
       )
       .forEach((el) => {
         if (reducedMotion) el.classList.add("visible", "is-visible");
@@ -184,7 +194,7 @@ export default function ClientExperience() {
         };
         const openSharedViewer = () => {
           const key = frame.dataset.photo;
-          if (key && ["before", "covenant", "togetherOne", "joyOne", "between"].includes(key))
+          if (key && photos[key])
             window.dispatchEvent(new CustomEvent("archive:photo", { detail: { key, source: frame } }));
           else select();
         };
@@ -203,10 +213,10 @@ export default function ClientExperience() {
 
     document.querySelectorAll<HTMLElement>(".chapter [data-photo]:not(.photo-stack .photo-printed)").forEach((frame) => {
       const key = frame.dataset.photo;
-      if (!gallery.some((item) => item.key === key)) return;
+      if (!key || !photos[key] || !gallery.some((item) => item.src === photos[key])) return;
       frame.tabIndex = 0;
       frame.setAttribute("role", "button");
-      frame.setAttribute("aria-label", `View ${gallery.find((item) => item.key === key)?.label} photograph`);
+      frame.setAttribute("aria-label", `View ${gallery.find((item) => item.src === photos[key])?.label} photograph`);
       const open = () => window.dispatchEvent(new CustomEvent("archive:photo", { detail: { key, source: frame } }));
       frame.addEventListener("click", open, { signal });
       frame.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); } }, { signal });

@@ -10,10 +10,21 @@ import "../src/dedication.css";
 import "lenis/dist/lenis.css";
 
 export const metadata: Metadata = {
-  title: "Bebra & Jubilee — A Love Story",
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL ||
+      (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000"),
+  ),
+  title: "Bebra & Jubilee — A Beautiful Becoming",
   description:
-    "A photographic love story and wedding keepsake for Bebra and Jubilee.",
-  icons: { icon: "/kb-monogram.png" },
+    "Two lives. One covenant. A lifetime of becoming. A wedding keepsake made with love for Bebra and Jubilee Alamene.",
+  openGraph: {
+    type: "website",
+    title: "Bebra & Jubilee — A Beautiful Becoming",
+    description: "Two lives. One covenant. A lifetime of becoming. A wedding keepsake made with love.",
+    siteName: "A Beautiful Becoming",
+  },
+  twitter: { card: "summary_large_image" },
+  icons: { icon: "/kb-monogram.png", apple: "/kb-monogram.png" },
 };
 
 export default function RootLayout({

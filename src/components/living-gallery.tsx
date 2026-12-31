@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Image from "next/image";
-import { gallery, type GalleryItem } from "../wedding-content";
+import { gallery, photos, type GalleryItem } from "../wedding-content";
 
 type Archive = { items: GalleryItem[]; open: (index: number, source?: HTMLElement) => void };
 const GalleryContext = createContext<Archive | null>(null);
@@ -16,6 +16,7 @@ function GalleryPhoto({ item, index, className = "" }: { item: GalleryItem; inde
   return <button type="button" className={`archive-photo archive-photo-${index + 1} ${className}`} onClick={(event) => open(index, event.currentTarget.querySelector<HTMLElement>(".archive-photo-art") ?? event.currentTarget)} aria-label={`Open ${item.label} photograph`}>
     <span className={`archive-photo-art photo-frame ${item.src ? "has-photo" : ""}`} data-placeholder={item.label} aria-hidden="true">{item.src && <Image src={item.src} alt="" fill sizes="(max-width: 860px) 72vw, 38vw" quality={80} className="optimized-photo" />}</span>
     <span className="archive-photo-caption">{number(index)} / {item.label}</span>
+    {index === 0 || index === 3 ? <span className="archive-photo-note">28 November 2026</span> : null}
   </button>;
 }
 
@@ -82,15 +83,29 @@ function HorizontalGallery() {
   const move = (direction: number) => {
     const rail = track.current;
     if (!rail) return;
+    const cards = [...rail.querySelectorAll<HTMLElement>(".archive-photo")];
+    const windowElement = region.current?.querySelector<HTMLElement>(".archive-track-window");
+    if (!cards.length || !windowElement) return;
     if (matchMedia("(min-width: 861px) and (prefers-reduced-motion: no-preference)").matches) {
       const trigger = ScrollTrigger.getAll().find((entry) => entry.vars.trigger === region.current);
-      if (trigger) window.dispatchEvent(new CustomEvent("archive:scroll", { detail: { top: window.scrollY + (trigger.end - trigger.start) * direction * .28, smooth: true } }));
-    } else region.current?.querySelector(".archive-track-window")?.scrollBy({ left: rail.clientWidth * direction * .8, behavior: "smooth" });
+      if (trigger) {
+        const travel = Math.max(1, rail.scrollWidth - region.current!.clientWidth);
+        const left = trigger.progress * travel;
+        const nearest = cards.reduce((best, card, index) => Math.abs(card.offsetLeft - left) < Math.abs(cards[best].offsetLeft - left) ? index : best, 0);
+        const target = cards[Math.max(0, Math.min(cards.length - 1, nearest + direction))];
+        window.dispatchEvent(new CustomEvent("archive:scroll", { detail: { top: trigger.start + Math.min(travel, target.offsetLeft), smooth: true } }));
+      }
+    } else {
+      const left = windowElement.scrollLeft;
+      const nearest = cards.reduce((best, card, index) => Math.abs(card.offsetLeft - left) < Math.abs(cards[best].offsetLeft - left) ? index : best, 0);
+      const target = cards[Math.max(0, Math.min(cards.length - 1, nearest + direction))];
+      windowElement.scrollTo({ left: target.offsetLeft, behavior: "smooth" });
+    }
   };
   return <div className="archive-horizontal" ref={region}>
     <div className="archive-track-heading"><span>THE COLLECTION</span><span>B&J — MEMORIES</span></div>
     <div className="archive-track-window"><div className="archive-track" ref={track} aria-label="Wedding photographs; swipe or scroll to explore">{items.map((item, index) => <GalleryPhoto key={item.key} item={item} index={index} />)}</div></div>
-    <div className="archive-track-footer"><span>← DRAG OR SCROLL TO EXPLORE →</span><GalleryProgress progress={progress} /><div className="archive-controls"><button type="button" onClick={() => move(-1)} aria-label="Previous gallery photographs">←</button><button type="button" onClick={() => move(1)} aria-label="Next gallery photographs">→</button></div><span>THE WEDDING COLLECTION</span></div>
+    <div className="archive-track-footer"><span>&larr; BROWSE PHOTOGRAPHS &rarr;</span><GalleryProgress progress={progress} /><div className="archive-controls"><button type="button" onClick={() => move(-1)} aria-label="Previous gallery photographs">&larr;</button><button type="button" onClick={() => move(1)} aria-label="Next gallery photographs">&rarr;</button></div><span>THE WEDDING COLLECTION</span></div>
   </div>;
 }
 
@@ -100,14 +115,16 @@ function PhotoStack() {
   return <div className="archive-stack-section"><p className="eyebrow">LITTLE PIECES OF FOREVER</p><h3 className="display">Every frame <em>tells a story.</em></h3><div className="archive-stack" aria-label="Interactive photograph stack">
     {items.slice(0, 4).map((item, index) => <div className={`archive-stack-print archive-stack-print-${index + 1} ${selected === index ? "is-selected" : ""}`} key={item.key}>
       <button className="archive-stack-select" type="button" onClick={() => setSelected(index)} aria-label={`Bring ${item.label} photograph forward`} aria-pressed={selected === index}><span className={`photo-frame ${item.src ? "has-photo" : ""}`} data-placeholder={item.label}>{item.src && <Image src={item.src} alt="" fill sizes="(max-width: 560px) 54vw, 35vw" quality={80} className="optimized-photo" />}</span></button>
-      <button className="archive-stack-open" type="button" onClick={(event) => open(index, event.currentTarget.parentElement?.querySelector(".archive-stack-select span") as HTMLElement)} aria-label={`View ${item.label} full screen`}>OPEN ↗</button>
+      <button className="archive-stack-open" type="button" onClick={(event) => open(index, event.currentTarget.parentElement?.querySelector(".archive-stack-select span") as HTMLElement)} aria-label={`View ${item.label} full screen`}>OPEN &#8599;</button>
     </div>)}
   </div><p className="archive-stack-hint">Choose a print, then open it to take a closer look.</p></div>;
 }
 
 function GalleryThumbnails({ active, select }: { active: number; select: (index: number) => void }) {
   const { items } = useArchive();
-  return <div className="archive-thumbnails" aria-label="Choose a photograph">{items.map((item, index) => <button key={item.key} type="button" className={index === active ? "is-current" : ""} onClick={() => select(index)} aria-label={`Photograph ${number(index)}: ${item.label}`} aria-current={index === active ? "true" : undefined}><span className={`photo-frame ${item.src ? "has-photo" : ""}`} data-placeholder={number(index)}>{item.src && <Image src={item.src} alt="" fill sizes="80px" quality={70} className="optimized-photo" />}</span></button>)}</div>;
+  const strip = useRef<HTMLDivElement>(null);
+  useEffect(() => { strip.current?.querySelector<HTMLElement>(".is-current")?.scrollIntoView({ block: "nearest", inline: "center" }); }, [active]);
+  return <div className="archive-thumbnails" ref={strip} aria-label="Choose a photograph">{items.map((item, index) => <button key={item.key} type="button" className={index === active ? "is-current" : ""} onClick={() => select(index)} aria-label={`Photograph ${number(index)}: ${item.label}`} aria-current={index === active ? "true" : undefined}><span className={`photo-frame ${item.src ? "has-photo" : ""}`} data-placeholder={number(index)}>{item.src && <Image src={item.src} alt="" fill sizes="80px" quality={70} className="optimized-photo" />}</span></button>)}</div>;
 }
 
 function GalleryViewer({ active, setActive, close, origin, reducedMotion }: { active: number | null; setActive: (index: number) => void; close: () => void; origin: HTMLElement | null; reducedMotion: boolean }) {
@@ -119,6 +136,7 @@ function GalleryViewer({ active, setActive, close, origin, reducedMotion }: { ac
   const start = useRef<{ x: number; y: number } | null>(null);
   const openedIndex = useRef<number | null>(null);
   const previousBodyOverflow = useRef("");
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
   useEffect(() => {
     if (active === null) return;
     if (openedIndex.current === null) {
@@ -163,9 +181,9 @@ function GalleryViewer({ active, setActive, close, origin, reducedMotion }: { ac
   };
   if (active === null) return null;
   const item = items[active];
-  return <div className="archive-viewer" ref={dialog} role="dialog" aria-modal="true" aria-label="Wedding photograph viewer" onPointerDown={(event) => { start.current = { x: event.clientX, y: event.clientY }; }} onPointerUp={(event) => { if (!start.current) return; const delta = event.clientX - start.current.x; if (Math.abs(delta) > 55) setActive((active + (delta < 0 ? 1 : items.length - 1)) % items.length); start.current = null; }} onClick={(event) => { if (event.target === dialog.current) dismiss(); }}>
-    <div className="archive-viewer-top"><span>B&J — THE WEDDING ARCHIVE</span><span>{number(active)} / {number(items.length)}</span><button ref={closeButton} type="button" onClick={dismiss} aria-label="Close photograph viewer">CLOSE ×</button></div>
-    <div className="archive-viewer-stage"><button type="button" onClick={() => setActive((active - 1 + items.length) % items.length)} aria-label="Previous photograph">←</button><div ref={image} className={`archive-viewer-image photo-frame ${item.src ? "has-photo" : ""}`} role="img" aria-label={item.alt} data-placeholder={item.label}>{item.src && <Image src={item.src} alt="" fill sizes="(max-width: 860px) 100vw, 75vw" quality={85} className="viewer-photo" />}</div><button type="button" onClick={() => setActive((active + 1) % items.length)} aria-label="Next photograph">→</button></div>
+  return <div className="archive-viewer" ref={dialog} role="dialog" aria-modal="true" aria-label="Wedding photograph viewer" onClick={(event) => { if (event.target === dialog.current) dismiss(); }}>
+    <div className="archive-viewer-top"><span>B&J — THE WEDDING ARCHIVE</span><span>{number(active)} / {number(items.length - 1)}</span><button ref={closeButton} type="button" onClick={dismiss} aria-label="Close photograph viewer">CLOSE ×</button></div>
+    <div className="archive-viewer-stage" onPointerDown={(event) => { if (event.pointerType === "touch" && !(event.target as Element).closest("button")) start.current = { x: event.clientX, y: event.clientY }; }} onPointerUp={(event) => { if (!start.current) return; const deltaX = event.clientX - start.current.x; const deltaY = event.clientY - start.current.y; if (Math.abs(deltaX) > 55 && Math.abs(deltaX) > Math.abs(deltaY)) setActive((active + (deltaX < 0 ? 1 : items.length - 1)) % items.length); start.current = null; }}><button type="button" onClick={() => setActive((active - 1 + items.length) % items.length)} aria-label="Previous photograph">&larr;</button><div ref={image} className={`archive-viewer-image photo-frame ${item.src ? "has-photo" : ""}`} role="img" aria-label={item.alt} data-placeholder={item.label}>{loadedKey !== item.key && <span className="archive-viewer-loading" aria-hidden="true">Loading photograph…</span>}{item.src && <Image key={item.key} src={item.src} alt="" fill sizes="(max-width: 860px) 100vw, 75vw" quality={85} className={`viewer-photo ${loadedKey === item.key ? "is-loaded" : ""}`} onLoad={() => setLoadedKey(item.key)} />}</div><button type="button" onClick={() => setActive((active + 1) % items.length)} aria-label="Next photograph">&rarr;</button></div>
     <p className="archive-viewer-caption"><em>{item.label}</em><span>THE WEDDING COLLECTION</span></p><GalleryThumbnails active={active} select={setActive} />
   </div>;
 }
@@ -196,14 +214,14 @@ export default function LivingGallery() {
   useEffect(() => {
     const openChapter = (event: Event) => {
       const detail = (event as CustomEvent<{ key: string; source: HTMLElement }>).detail;
-      const index = gallery.findIndex((item) => item.key === detail.key);
+      const index = gallery.findIndex((item) => item.src === photos[detail.key]);
       if (index >= 0) open(index, detail.source);
     };
     window.addEventListener("archive:photo", openChapter);
     return () => window.removeEventListener("archive:photo", openChapter);
   }, [open]);
   return <GalleryContext.Provider value={{ items: gallery, open }}><section className="living-gallery" id="gallery" aria-labelledby="archive-title">
-    <div className="archive-intro section-pad"><p className="eyebrow motion-reveal">THE WEDDING ARCHIVE - BEBRA & JUBILEE</p><h2 className="display motion-reveal" id="archive-title">Memories <em>worth keeping.</em></h2><div className="archive-intro-prints" aria-hidden="true">{gallery.slice(0, 3).map((item, index) => <span key={item.key} className={`photo-frame archive-intro-print archive-intro-print-${index + 1} ${item.src ? "has-photo" : ""}`} data-placeholder={item.label}>{item.src && <Image src={item.src} alt="" fill sizes="(max-width: 560px) 43vw, 34vw" quality={80} className="optimized-photo" />}</span>)}</div><p className="archive-intro-copy">A beautiful day, captured in little pieces of forever.</p><a href="#archive-collection" className="eyebrow">SCROLL TO EXPLORE ↓</a></div>
+    <div className="archive-intro section-pad"><p className="eyebrow motion-reveal">THE WEDDING ARCHIVE - BEBRA & JUBILEE</p><h2 className="display motion-reveal" id="archive-title">Memories <em>worth keeping.</em></h2><div className="archive-intro-prints" aria-hidden="true">{gallery.slice(0, 3).map((item, index) => <span key={item.key} className={`photo-frame archive-intro-print archive-intro-print-${index + 1} ${item.src ? "has-photo" : ""}`} data-placeholder={item.label}>{item.src && <Image src={item.src} alt="" fill sizes="(max-width: 560px) 43vw, 34vw" quality={80} className="optimized-photo" />}</span>)}</div><p className="archive-intro-copy">A beautiful day, captured in little pieces of forever.</p><a href="#archive-collection" className="eyebrow">BROWSE THE PHOTOGRAPHS ↓</a></div>
     <div id="archive-collection"><HorizontalGallery /></div><PhotoStack /><GalleryViewer active={active} setActive={setActive} close={() => setActive(null)} origin={origin} reducedMotion={reducedMotion} /><CustomCursor />
   </section></GalleryContext.Provider>;
 }

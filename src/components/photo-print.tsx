@@ -1,3 +1,6 @@
+import Image from "next/image";
+import { photos } from "../wedding-content";
+
 type PhotoPrintProps = {
   className: string;
   photo: string;
@@ -10,6 +13,4 @@ export function PhotoPrint({ className, photo, placeholder }: PhotoPrintProps) {
     {src && <Image src={src} alt="" fill sizes="(max-width: 760px) 55vw, 30vw" quality={80} preload={className.includes("loader-card") && photo === "heroTwo"} className="optimized-photo" />}
   </div>;
 }
-import Image from "next/image";
-import { photos } from "../wedding-content";
 

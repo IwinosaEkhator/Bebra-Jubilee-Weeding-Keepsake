@@ -6,23 +6,12 @@ import gsap from "gsap";
 const letter = {
   salutation: "Dear Bebra & Jubilee,",
   paragraphs: [
-    "A personal letter for you both will be placed here. This space is being held for the words, memories, and prayers that belong to your story.",
-    "May this little collection bring you back to the joy of your wedding day and the people who celebrated beside you.",
+    "Bebra, thank you for being a father, a brother, and a friend to me. Thank you for introducing me to the gospel, taking me as your own responsibility, and patiently training me. Your life and your faith have shaped mine in ways I will always carry with gratitude.",
+    "Jubilee, I may not know you as personally, but it is a joy to celebrate you and the beautiful family you and Bebra are beginning together. I pray that your home will be full of friendship, kindness, laughter, and the peace of God.",
+    "May God continue to bless you both and grant you joy and peace. May these years together be your best yet, and may your marriage bring glory to Him. I hope these photographs always bring you back to the love and prayers that surrounded this day.",
   ],
   signature: "With love, always.",
 };
-
-function DedicationLetter({ open }: { open: boolean }) {
-  return <div className="dedication-letter" id="dedication-letter" aria-hidden={!open}>
-    <div className="dedication-letter-content">
-      <p className="eyebrow">A little something from my heart</p>
-      <h3>{letter.salutation}</h3>
-      {letter.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
-      <p className="dedication-signature">{letter.signature}</p>
-      <span className="dedication-letter-note">The final personal dedication will be added here.</span>
-    </div>
-  </div>;
-}
 
 function AnimatedEnvelope() {
   const [open, setOpen] = useState(false);
@@ -47,13 +36,19 @@ function AnimatedEnvelope() {
   return <div className={`envelope-experience ${open ? "is-open" : ""}`}>
     <div className="envelope-stage" ref={envelope}>
       <div className="envelope-back" aria-hidden="true" />
-      <div className="envelope-letter-preview" aria-hidden="true"><span>Dear Bebra & Jubilee,</span><i className="envelope-paper-lines" /><em>With love, always.</em></div>
+      <div className="envelope-letter-preview" id="dedication-letter" aria-hidden={!open}>
+        <div className="envelope-letter-content">
+          <p className="eyebrow">A little something from my heart</p>
+          <h3>{letter.salutation}</h3>
+          {letter.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+          <p className="dedication-signature">{letter.signature}</p>
+        </div>
+      </div>
       <div className="envelope-flap" ref={flap} aria-hidden="true" />
       <div className="envelope-front" aria-hidden="true"><span>MADE WITH LOVE</span></div>
       <span className="envelope-seal" ref={seal} aria-hidden="true"><img src="/kb-monogram.png" alt="" /></span>
     </div>
     <button className="envelope-toggle" type="button" aria-expanded={open} aria-controls="dedication-letter" onClick={() => setOpen(!open)}>{open ? "Close the letter" : "Open with love"}<span aria-hidden="true">{open ? "↑" : "↗"}</span></button>
-    <DedicationLetter open={open} />
   </div>;
 }
 
